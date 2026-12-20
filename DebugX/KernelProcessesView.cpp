@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "KernelProcessesView.h"
 #include "DebugManager.h"
+#include "AppMessages.h"
 #include "DebugX.Kernel.h"
 #include "SortHelper.h"
 #include <format>
@@ -109,12 +110,13 @@ bool CKernelProcessesView::OnRightClickList(HWND, int row, int, POINT const& pt)
 	// (only a kernel over a connection can run until the process is the current one)
 	const bool canInvade = DebugManager::Session().Target() == DebugEngine::TargetType::LiveKernel && DebugManager::Session().CanRun();
 
-	enum { CmdSwitch = 1, CmdInvade, CmdDetails, CmdCopy };
+	enum { CmdSwitch = 1, CmdInvade, CmdDetails, CmdVads, CmdCopy };
 	CMenu menu;
 	menu.CreatePopupMenu();
 	menu.AppendMenu(MF_STRING, CmdSwitch, L"&Switch to Process");
 	menu.AppendMenu(canInvade ? MF_STRING : (MF_STRING | MF_GRAYED), CmdInvade, L"Switch to Process, &Invasively (.process /i)");
 	menu.AppendMenu(MF_STRING, CmdDetails, L"&Details (dt nt!_EPROCESS)");
+	menu.AppendMenu(MF_STRING, CmdVads, L"Show &VAD Tree");
 	menu.AppendMenu(MF_SEPARATOR);
 	menu.AppendMenu(MF_STRING, CmdCopy, L"&Copy EPROCESS");
 	menu.SetMenuDefaultItem(CmdSwitch);
@@ -125,6 +127,7 @@ bool CKernelProcessesView::OnRightClickList(HWND, int row, int, POINT const& pt)
 	switch (cmd) {
 		case CmdSwitch: SwitchTo(address, false); break;
 		case CmdInvade: SwitchTo(address, true); break;
+		case CmdVads: ShowVads(m_hWnd, address); break;
 		case CmdDetails: {
 			CString command;
 			command.Format(L"dt nt!_EPROCESS 0x%llX", address);

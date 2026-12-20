@@ -6,5 +6,6 @@
 #include "KernelThreadAnalyzer.h"
 #include "KernelProcessThreadEnumerator.h"
 #include "KernelObjectAnalyzer.h"
+#include "KernelVadAnalyzer.h"
 
 

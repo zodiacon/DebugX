@@ -226,11 +226,11 @@ LRESULT CMainFrame::OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/
 		// (the arrow of the current line)
 		{ ID_DEBUG_SHOWNEXT, IDI_ICON9 },
 	};
-	// the panes of the View menu, in its order and groups (the icons are the panes' own; Memory 2-4 stay in the menu)
+	// the panes of the View and Kernel menus, in groups (the icons are the panes' own; Memory 2-4 stay in the menu)
 	static const UINT paneCommands[] = {
 		ID_VIEW_COMMAND, ID_VIEW_OUTPUT, ID_VIEW_ANALYSIS, 0,
 		ID_VIEW_THREADS, ID_VIEW_USERPROCESSES, ID_VIEW_HANDLES, 0,
-		ID_VIEW_PROCESSES, ID_VIEW_KERNELTHREADS, ID_VIEW_DRIVERS, ID_VIEW_OBJECTS, ID_VIEW_IRPS, 0,
+		ID_VIEW_PROCESSES, ID_VIEW_KERNELTHREADS, ID_VIEW_DRIVERS, ID_VIEW_OBJECTS, ID_VIEW_IRPS, ID_VIEW_VADS, 0,
 		ID_VIEW_MODULES, ID_VIEW_REGISTERS, ID_VIEW_CALLSTACK, ID_VIEW_BREAKPOINTS, ID_VIEW_MEMORY,
 		ID_VIEW_DISASSEMBLY, ID_VIEW_LOCALS, ID_VIEW_WATCH,
 	};
@@ -1749,6 +1749,14 @@ LRESULT CMainFrame::OnGoToDisassembly(UINT, WPARAM, LPARAM lParam, BOOL&) {
 	return 0;
 }
 
+LRESULT CMainFrame::OnShowVads(UINT, WPARAM, LPARAM lParam, BOOL&) {
+	BOOL handled;
+	OnViewPane(0, ID_VIEW_VADS, nullptr, handled);
+	if (auto pane = m_Dock.Layout().FindPane(L"vads"); pane && pane->hWnd)
+		::SendMessage(pane->hWnd, WM_SHOWVADS, 0, lParam);
+	return 0;
+}
+
 Task<void> CMainFrame::AddBreakpoint(BreakpointSettings settings) {
 	auto alive = m_Lifetime.Watch();
 
@@ -1779,6 +1787,7 @@ void CMainFrame::InitMenu(HMENU menu) {
 		{ ID_VIEW_DRIVERS, IDI_DLL },
 		{ ID_VIEW_OBJECTS, IDI_STRUCT },
 		{ ID_VIEW_IRPS, IDI_EVENT },
+		{ ID_VIEW_VADS, IDI_MEMORY },
 		{ ID_VIEW_ANALYSIS, IDI_FIND },
 		{ ID_VIEW_MEMORY2, IDI_MEMORY },
 		{ ID_VIEW_MEMORY3, IDI_MEMORY },

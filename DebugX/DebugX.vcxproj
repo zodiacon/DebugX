@@ -121,7 +121,7 @@
       <DebugInformationFormat />
       <PreprocessorDefinitions>_WINDOWS;STRICT;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\wtlhelper\NodeGraphControl\include;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -151,7 +151,7 @@
       <DebugInformationFormat />
       <PreprocessorDefinitions>_WINDOWS;STRICT;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\wtlhelper\NodeGraphControl\include;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -185,7 +185,7 @@
       <Optimization>Disabled</Optimization>
       <PreprocessorDefinitions>WIN32;_WINDOWS;STRICT;_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\wtlhelper\NodeGraphControl\include;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -218,7 +218,7 @@
       <Optimization>Disabled</Optimization>
       <PreprocessorDefinitions>_WINDOWS;STRICT;_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\wtlhelper\NodeGraphControl\include;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -249,7 +249,7 @@
       <DebugInformationFormat />
       <PreprocessorDefinitions>WIN32;_WINDOWS;STRICT;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\wtlhelper\NodeGraphControl\include;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -280,7 +280,7 @@
       <DebugInformationFormat />
       <PreprocessorDefinitions>WIN32;_WINDOWS;STRICT;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\wtlhelper\WTL;..\wtlhelper\WTLDock\include;..\wtlhelper\WTLHelper;..\wtlhelper\HexControl;..\wtlhelper\NodeGraphControl\include;..\DebugEngine;..\DebugX.Kernel</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -362,6 +362,7 @@
     <ClCompile Include="AnalysisView.cpp" />
     <ClCompile Include="AppFonts.cpp" />
     <ClCompile Include="IrpsView.cpp" />
+    <ClCompile Include="VadsView.cpp" />
     <ClCompile Include="ObjectsView.cpp" />
     <ClCompile Include="DriversView.cpp" />
   </ItemGroup>
@@ -415,6 +416,7 @@
     <ClInclude Include="AnalysisView.h" />
     <ClInclude Include="AppFonts.h" />
     <ClInclude Include="IrpsView.h" />
+    <ClInclude Include="VadsView.h" />
     <ClInclude Include="ObjectsView.h" />
     <ClInclude Include="DriversView.h" />
   </ItemGroup>
@@ -480,6 +482,9 @@
     </ProjectReference>
     <ProjectReference Include="..\wtlhelper\HexControl\HexControl.vcxproj">
       <Project>{ef5c2f6b-5fcd-446c-be8d-1485407cd65a}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\wtlhelper\NodeGraphControl\NodeGraphControl.vcxproj">
+      <Project>{768e9381-b6e3-4d46-8257-64e5bd8409b2}</Project>
     </ProjectReference>
   </ItemGroup>
   <!-- dbgeng.dll is delay-loaded: DebugManager::Init loads the one to use (the Windows Kits debugger's, else System32's) -->

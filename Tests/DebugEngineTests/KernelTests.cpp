@@ -225,6 +225,23 @@ Task<void> KernelSuite(DebuggerX& dbg) {
 	::CloseHandle(pipeRead);
 	::CloseHandle(pipeWrite);
 
+	// this process's VADs: what VirtualQuery says from the inside
+	auto block = static_cast<BYTE*>(::VirtualAlloc(nullptr, 1 << 20, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+	VadTree vads;
+	co_await dbg.RunAsync([&](IDebugClient* client) -> HRESULT {
+		vads = KernelVadAnalyzer(client).GetTree(self);
+		return S_OK;
+		});
+	printf("  %zu VADs (the process says %llu), %d levels\n", vads.Vads.size(), vads.Count, vads.Height());
+	auto ofBlock = vads.Find(reinterpret_cast<ULONG64>(block)), ofExe = vads.Find(reinterpret_cast<ULONG64>(::GetModuleHandleW(nullptr)));
+	Check(vads.Valid && !vads.Vads.empty() && std::is_sorted(vads.Vads.begin(), vads.Vads.end(), [](auto& a, auto& b) { return a.Start < b.Start; }),
+		"this process's VADs, in the order of their addresses");
+	Check(ofBlock >= 0 && vads.Vads[ofBlock].Start == reinterpret_cast<ULONG64>(block) && vads.Vads[ofBlock].Size() == 1 << 20 && vads.Vads[ofBlock].Private
+		&& vads.Vads[ofBlock].Commit == 256 && VadProtectionName(vads.Vads[ofBlock].Protection) == L"READWRITE", "the VAD of a VirtualAlloc");
+	Check(ofExe >= 0 && vads.Vads[ofExe].Type == VadType::ImageMap && vads.Vads[ofExe].FileName.Right(20).CompareNoCase(L"DebugEngineTests.exe") == 0,
+		"the VAD of the program's image, and its file");
+	::VirtualFree(block, 0, MEM_RELEASE);
+
 	::SetEvent(parkedEvent);
 	::WaitForSingleObject(parked, 5000);
 	::CloseHandle(parked);

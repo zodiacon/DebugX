@@ -7,6 +7,7 @@
 #include "DriversView.h"
 #include "ObjectsView.h"
 #include "IrpsView.h"
+#include "VadsView.h"
 #include "AnalysisView.h"
 #include "KernelProcessesView.h"
 #include "KernelThreadsView.h"
@@ -46,6 +47,7 @@ namespace {
 		{ L"drivers", L"Drivers", IDI_DLL, ID_VIEW_DRIVERS, PaneKind::Tool, DockSide::Right, { 800, 300 }, TargetType::Kernel, true, L"processes", Make<CDriversView> },
 		{ L"objects", L"Object Namespace", IDI_STRUCT, ID_VIEW_OBJECTS, PaneKind::Tool, DockSide::Right, { 700, 300 }, TargetType::Kernel, true, L"drivers", Make<CObjectsView> },
 		{ L"irps", L"IRPs", IDI_EVENT, ID_VIEW_IRPS, PaneKind::Tool, DockSide::Right, { 900, 300 }, TargetType::Kernel, true, L"drivers", Make<CIrpsView> },
+		{ L"vads", L"VAD Tree", IDI_MEMORY, ID_VIEW_VADS, PaneKind::Tool, DockSide::Right, { 900, 300 }, TargetType::Kernel, true, L"processes", Make<CVadsView> },
 		{ L"memory", L"Memory", IDI_MEMORY, ID_VIEW_MEMORY, PaneKind::Tool, DockSide::Bottom, { 700, 240 }, TargetType::Unknown, true, L"breakpoints", Make<CMemoryView> },
 		{ L"memory2", L"Memory 2", IDI_MEMORY, ID_VIEW_MEMORY2, PaneKind::Tool, DockSide::Bottom, { 700, 240 }, TargetType::Unknown, true, L"memory", Make<CMemoryView> },
 		{ L"memory3", L"Memory 3", IDI_MEMORY, ID_VIEW_MEMORY3, PaneKind::Tool, DockSide::Bottom, { 700, 240 }, TargetType::Unknown, true, L"memory", Make<CMemoryView> },

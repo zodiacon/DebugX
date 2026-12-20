@@ -17,6 +17,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "WTLHelper", "wtlhelper\WTLH
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "HexControl", "wtlhelper\HexControl\HexControl.vcxproj", "{EF5C2F6B-5FCD-446C-BE8D-1485407CD65A}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "NodeGraphControl", "wtlhelper\NodeGraphControl\NodeGraphControl.vcxproj", "{768E9381-B6E3-4D46-8257-64E5BD8409B2}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{7CDB509D-F712-4820-AA96-13FEC08B0B81}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DebugEngineTests", "Tests\DebugEngineTests\DebugEngineTests.vcxproj", "{C3700681-7EF5-4313-AA65-A0411DAC015B}"
@@ -32,6 +34,8 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "TestTarget.values", "Tests\Targets\values\values.vcxproj", "{4F6A2C1E-8B3D-4E5F-9A7C-2D1B3E4F5A6B}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "TestTarget.procs", "Tests\Targets\procs\procs.vcxproj", "{7B3E9F21-4C5D-4A8B-9E6F-1D2C3B4A5E6F}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "TestTarget.vads", "Tests\Targets\vads\vads.vcxproj", "{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -127,6 +131,18 @@ Global
 		{EF5C2F6B-5FCD-446C-BE8D-1485407CD65A}.ReleaseSigned|x86.ActiveCfg = Release|Win32
 		{EF5C2F6B-5FCD-446C-BE8D-1485407CD65A}.Release|x86.Build.0 = Release|Win32
 		{EF5C2F6B-5FCD-446C-BE8D-1485407CD65A}.ReleaseSigned|x86.Build.0 = Release|Win32
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Debug|x64.ActiveCfg = Debug|x64
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Debug|x64.Build.0 = Debug|x64
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Debug|x86.ActiveCfg = Debug|Win32
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Debug|x86.Build.0 = Debug|Win32
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Release|x64.ActiveCfg = Release|x64
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.ReleaseSigned|x64.ActiveCfg = Release|x64
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Release|x64.Build.0 = Release|x64
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.ReleaseSigned|x64.Build.0 = Release|x64
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Release|x86.ActiveCfg = Release|Win32
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.ReleaseSigned|x86.ActiveCfg = Release|Win32
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.Release|x86.Build.0 = Release|Win32
+		{768E9381-B6E3-4D46-8257-64E5BD8409B2}.ReleaseSigned|x86.Build.0 = Release|Win32
 		{C3700681-7EF5-4313-AA65-A0411DAC015B}.Debug|x64.ActiveCfg = Debug|x64
 		{C3700681-7EF5-4313-AA65-A0411DAC015B}.Debug|x64.Build.0 = Debug|x64
 		{C3700681-7EF5-4313-AA65-A0411DAC015B}.Debug|x86.ActiveCfg = Debug|x64
@@ -190,6 +206,15 @@ Global
 		{7B3E9F21-4C5D-4A8B-9E6F-1D2C3B4A5E6F}.ReleaseSigned|x64.Build.0 = Release|x64
 		{7B3E9F21-4C5D-4A8B-9E6F-1D2C3B4A5E6F}.Release|x86.ActiveCfg = Release|x64
 		{7B3E9F21-4C5D-4A8B-9E6F-1D2C3B4A5E6F}.ReleaseSigned|x86.ActiveCfg = Release|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.Debug|x64.ActiveCfg = Debug|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.Debug|x64.Build.0 = Debug|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.Debug|x86.ActiveCfg = Debug|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.Release|x64.ActiveCfg = Release|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.ReleaseSigned|x64.ActiveCfg = Release|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.Release|x64.Build.0 = Release|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.ReleaseSigned|x64.Build.0 = Release|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.Release|x86.ActiveCfg = Release|x64
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}.ReleaseSigned|x86.ActiveCfg = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -202,6 +227,7 @@ Global
 		{89B78929-7E72-4E49-9D74-614731A4096F} = {7CDB509D-F712-4820-AA96-13FEC08B0B81}
 		{4F6A2C1E-8B3D-4E5F-9A7C-2D1B3E4F5A6B} = {7CDB509D-F712-4820-AA96-13FEC08B0B81}
 		{7B3E9F21-4C5D-4A8B-9E6F-1D2C3B4A5E6F} = {7CDB509D-F712-4820-AA96-13FEC08B0B81}
+		{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12} = {7CDB509D-F712-4820-AA96-13FEC08B0B81}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {009E2ECB-EC75-4A1D-8A8A-89F662BD4387}

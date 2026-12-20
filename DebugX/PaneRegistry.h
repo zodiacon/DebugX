@@ -15,7 +15,7 @@ struct PaneInfo {
 	PCWSTR Id;				// stable: the saved layout and the saved state of the pane refer to it
 	PCWSTR Title;
 	UINT Icon;
-	UINT Command;			// the View menu's
+	UINT Command;			// the View (or Kernel) menu's
 	WTLDock::PaneKind Kind;	// Tool: docks around the documents; Document: tabs in the document area
 	WTLDock::DockSide Side;	// where a tool goes the first time it is shown
 	SIZE Size;

@@ -95,6 +95,7 @@
     <ClCompile Include="NextStatementTests.cpp" />
     <ClCompile Include="DumpTests.cpp" />
     <ClCompile Include="KernelTests.cpp" />
+    <ClCompile Include="VadTests.cpp" />
     <ClCompile Include="ValueTests.cpp" />
     <ClCompile Include="ProcessTests.cpp" />
     <ClCompile Include="RemoteTests.cpp" />
@@ -136,6 +137,11 @@
     </ProjectReference>
     <ProjectReference Include="..\Targets\procs\procs.vcxproj">
       <Project>{7B3E9F21-4C5D-4A8B-9E6F-1D2C3B4A5E6F}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\Targets\vads\vads.vcxproj">
+      <Project>{9C1E5A37-2B64-4D8E-A1F3-6E7D8C9B0A12}</Project>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>

@@ -20,3 +20,11 @@ inline void GoToDisassembly(HWND from, PCWSTR expression) {
 	if (expression && *expression)
 		::SendMessage(::GetAncestor(from, GA_ROOTOWNER), WM_GOTODISASSEMBLY, 0, reinterpret_cast<LPARAM>(expression));
 }
+
+// to the main frame (or, from it, to the VAD Tree pane): show the VADs of the kernel process (its _EPROCESS) lParam points
+// to (const ULONG64*, valid during the call) in the VAD Tree pane, which is shown
+constexpr UINT WM_SHOWVADS = WM_APP + 3;
+
+inline void ShowVads(HWND from, ULONG64 process) {
+	::SendMessage(::GetAncestor(from, GA_ROOTOWNER), WM_SHOWVADS, 0, reinterpret_cast<LPARAM>(&process));
+}

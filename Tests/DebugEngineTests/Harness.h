@@ -51,6 +51,7 @@ DebugEngine::Task<void> SourceSuite(DebugEngine::DebuggerX& dbg);
 DebugEngine::Task<void> NextStatementSuite(DebugEngine::DebuggerX& dbg);
 DebugEngine::Task<void> DumpSuite(DebugEngine::DebuggerX& dbg);
 DebugEngine::Task<void> KernelSuite(DebugEngine::DebuggerX& dbg);
+DebugEngine::Task<void> VadSuite(DebugEngine::DebuggerX& dbg);
 DebugEngine::Task<void> ValueSuite(DebugEngine::DebuggerX& dbg);
 DebugEngine::Task<void> ProcessSuite(DebugEngine::DebuggerX& dbg);
 DebugEngine::Task<void> RemoteSuite(DebugEngine::DebuggerX& dbg);

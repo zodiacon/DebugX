@@ -66,6 +66,7 @@ namespace {
 		{ "next", NextStatementSuite },
 		{ "dump", DumpSuite },
 		{ "kernel", KernelSuite },
+		{ "vads", VadSuite },
 		{ "values", ValueSuite },
 		{ "procs", ProcessSuite },
 		{ "remote", RemoteSuite },

@@ -100,12 +100,12 @@ CString DebugX::Analysis::KernelProcessAnalyzer::GetImageName() const {
 
 CString KernelProcessAnalyzer::GetFullImageName() const {
 	CString name;
-	SE_AUDIT_PROCESS_CREATION_INFO apci;
+	SE_AUDIT_PROCESS_CREATION_INFO apci{};
 	auto offset = GetFieldOffset(EProcessTypeId, "SeAuditProcessCreationInfo");
 	Data()->ReadVirtual(m_ProcessAddress + offset, &apci, sizeof(apci), nullptr);
 	auto info = &apci;
 	auto nameInfo = info->ImageFileName;
-	OBJECT_NAME_INFORMATION nameInfoLocal;
+	OBJECT_NAME_INFORMATION nameInfoLocal{};
 	Data()->ReadVirtual((ULONG64)nameInfo, &nameInfoLocal, sizeof(nameInfoLocal), nullptr);
 	if (nameInfoLocal.Name.Length) {
 		ATLASSERT(nameInfoLocal.Name.Buffer);

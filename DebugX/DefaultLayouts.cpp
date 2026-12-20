@@ -47,7 +47,7 @@ namespace {
 	//  +-----------------------------+----------------------------+
 	//  |                             | Kernel Processes           |
 	//  |  Command                    | Kernel Threads, Drivers,   |
-	//  |                             | Object Namespace, IRPs     |
+	//  |                             | Object Namespace, IRPs, VAD |
 	//  |                             +----------------------------+
 	//  |                             | Registers                  |
 	//  |                             | Modules, Disassembly       |
@@ -65,7 +65,7 @@ namespace {
 
 		layout.Show(pane(L"command"));
 		layout.DockToEdge(pane(L"processes"), DockSide::Right);
-		tabs(L"processes", { L"kthreads", L"drivers", L"objects", L"irps" });
+		tabs(L"processes", { L"kthreads", L"drivers", L"objects", L"irps", L"vads" });
 		beside(L"registers", L"processes", DockPosition::Bottom);
 		tabs(L"registers", { L"modules", L"disassembly" });
 		layout.DockToEdge(pane(L"callstack"), DockSide::Bottom);

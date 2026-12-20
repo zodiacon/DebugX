@@ -50,6 +50,7 @@ public:
 		MESSAGE_HANDLER(WM_INITMENUPOPUP, OnInitMenuPopup)
 		MESSAGE_HANDLER(WM_ADDWATCH, OnAddWatch)
 		MESSAGE_HANDLER(WM_GOTODISASSEMBLY, OnGoToDisassembly)
+		MESSAGE_HANDLER(WM_SHOWVADS, OnShowVads)
 		MESSAGE_HANDLER(WM_DROPFILES, OnDropFiles)
 		MESSAGE_HANDLER(WM_SIZE, OnSize)
 		NOTIFY_CODE_HANDLER(TTN_GETDISPINFOW, OnToolTipText)
@@ -100,6 +101,7 @@ public:
 		COMMAND_ID_HANDLER(ID_VIEW_DRIVERS, OnViewPane)
 		COMMAND_ID_HANDLER(ID_VIEW_OBJECTS, OnViewPane)
 		COMMAND_ID_HANDLER(ID_VIEW_IRPS, OnViewPane)
+		COMMAND_ID_HANDLER(ID_VIEW_VADS, OnViewPane)
 		COMMAND_ID_HANDLER(ID_VIEW_MEMORY2, OnViewPane)
 		COMMAND_ID_HANDLER(ID_VIEW_MEMORY3, OnViewPane)
 		COMMAND_ID_HANDLER(ID_VIEW_MEMORY4, OnViewPane)
@@ -258,6 +260,8 @@ private:
 	LRESULT OnDropFiles(UINT, WPARAM wParam, LPARAM, BOOL&);
 	// shows the Disassembly pane and has it go to the address (WM_GOTODISASSEMBLY, from a pane)
 	LRESULT OnGoToDisassembly(UINT, WPARAM, LPARAM lParam, BOOL&);
+	// shows the VAD Tree pane, of a process (WM_SHOWVADS, from a pane)
+	LRESULT OnShowVads(UINT, WPARAM, LPARAM lParam, BOOL&);
 	// the toolbar buttons' tips: the text of their menu items
 	LRESULT OnToolTipText(int, LPNMHDR pnmh, BOOL& bHandled);
 	LRESULT OnRecentTarget(WORD, WORD id, HWND, BOOL&);

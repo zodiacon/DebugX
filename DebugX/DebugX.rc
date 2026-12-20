@@ -90,12 +90,6 @@ BEGIN
         MENUITEM "&Processes",                  ID_VIEW_USERPROCESSES
         MENUITEM "&Handles",                    ID_VIEW_HANDLES
         MENUITEM SEPARATOR
-        MENUITEM "Kernel P&rocesses",           ID_VIEW_PROCESSES
-        MENUITEM "&Kernel Threads",             ID_VIEW_KERNELTHREADS
-        MENUITEM "Dri&vers",                    ID_VIEW_DRIVERS
-        MENUITEM "Object &Namespace",           ID_VIEW_OBJECTS
-        MENUITEM "&IRPs",                       ID_VIEW_IRPS
-        MENUITEM SEPARATOR
         MENUITEM "&Modules\tAlt+9",                    ID_VIEW_MODULES
         MENUITEM "&Registers\tAlt+4",                  ID_VIEW_REGISTERS
         MENUITEM "Call &Stack\tAlt+6",                 ID_VIEW_CALLSTACK
@@ -143,6 +137,15 @@ BEGIN
         MENUITEM "Disable All Breakpoints",     ID_DEBUG_DISABLEALLBREAKPOINTS
         MENUITEM "E&xception Settings...\tCtrl+Alt+E", ID_DEBUG_EXCEPTIONS
         MENUITEM "&Reload Symbols",             ID_DEBUG_RELOADSYMBOLS
+    END
+    POPUP "&Kernel"
+    BEGIN
+        MENUITEM "Kernel &Processes",           ID_VIEW_PROCESSES
+        MENUITEM "Kernel &Threads",             ID_VIEW_KERNELTHREADS
+        MENUITEM "&Drivers",                    ID_VIEW_DRIVERS
+        MENUITEM "&Object Namespace",           ID_VIEW_OBJECTS
+        MENUITEM "&IRPs",                       ID_VIEW_IRPS
+        MENUITEM "&VAD Tree",                   ID_VIEW_VADS
     END
     POPUP "&Options"
     BEGIN

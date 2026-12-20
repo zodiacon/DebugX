@@ -13,7 +13,7 @@ The UI is a docking layout, similar to Visual Studio's. Besides the Command wind
 - source files, disassembly, call stack, registers
 - locals and watch expressions (shown by the debugger data model, NatVis included), memory (editable), breakpoints
 - threads, processes, modules and handles
-- in kernel mode: processes, threads, drivers, the object namespace and IRPs
+- in kernel mode: processes, threads, drivers, the object namespace, IRPs and a process's VAD tree
 
 It has a default window layout for user mode and one for kernel mode, and comes in light and dark themes.
 
@@ -39,7 +39,7 @@ Steps:
    ```
 
    In an existing clone, run `git submodule update --init wtlhelper` instead. The `wtlhelper` submodule has WTL, the
-   docking framework, the hex control and the UI helper library.
+   docking framework, the hex and graph controls and the UI helper library.
 
 2. Install the vcpkg packages, as static libraries, for each platform you build:
 

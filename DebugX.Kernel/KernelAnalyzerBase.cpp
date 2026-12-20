@@ -2,6 +2,7 @@
 #include "KernelAnalyzerBase.h"
 #include <unordered_map>
 #include <string>
+#include <DbgModel.h>
 
 using namespace DebugX::Analysis;
 
@@ -26,13 +27,13 @@ namespace {
 	};
 }
 
-KernelAnalyzerBase::KernelAnalyzerBase(IDebugClient* client) {
+KernelAnalyzerBase::KernelAnalyzerBase(IDebugClient* client, PCSTR module) : m_Module(module) {
 	m_Symbols = client;
 	m_Client = client;
 	m_Data = client;
 	ATLASSERT(m_Symbols && m_Client && m_Data);
 
-	m_Symbols->GetModuleByModuleName("nt", 0, nullptr, &m_NtBase);
+	m_Symbols->GetModuleByModuleName(m_Module, 0, nullptr, &m_NtBase);
 }
 
 IDebugClient7* KernelAnalyzerBase::Client() const {
@@ -96,4 +97,43 @@ ULONG KernelAnalyzerBase::GetTypeId(PCSTR name) const {
 	if (id || HasKernelSymbols())
 		typeIds.insert({ std::move(key), id });
 	return id;
+}
+
+// (IDebugSymbols has the offset of a field only, not its bits: the debugger data model's types do)
+KernelAnalyzerBase::BitField KernelAnalyzerBase::GetBitField(PCSTR typeName, PCSTR name) const {
+	static std::unordered_map<Key, BitField, KeyHash> fields;
+	Key key{ KernelBase(), 0, std::string(typeName) + "." + name };
+	if (auto it = fields.find(key); it != fields.end())
+		return it->second;
+
+	auto find = [&] {
+		BitField field;
+		CComQIPtr<IHostDataModelAccess> access(m_Client);
+		CComPtr<IDataModelManager> manager;
+		CComPtr<IDebugHost> host;
+		if (!access || FAILED(access->GetDataModel(&manager, &host)))
+			return field;
+		CComQIPtr<IDebugHostSymbols> symbols(host);
+		CComPtr<IDebugHostContext> context;
+		CComPtr<IDebugHostModule> module;
+		CComPtr<IDebugHostType> type;
+		CComPtr<IDebugHostSymbolEnumerator> children;
+		CComPtr<IDebugHostSymbol> symbol;
+		if (!symbols || FAILED(host->GetCurrentContext(&context)) || FAILED(symbols->FindModuleByName(context, CA2W(m_Module), &module))
+			|| FAILED(module->FindTypeByName(CA2W(typeName), &type))
+			|| FAILED(type->EnumerateChildren(SymbolField, CA2W(name), &children)) || FAILED(children->GetNext(&symbol)))
+			return field;
+		CComQIPtr<IDebugHostField> hostField(symbol);
+		CComPtr<IDebugHostType> fieldType;
+		ULONG64 offset = 0;
+		ULONG shift = 0, width = 0;
+		if (hostField && SUCCEEDED(hostField->GetOffset(&offset)) && SUCCEEDED(hostField->GetType(&fieldType))
+			&& SUCCEEDED(fieldType->GetBitField(&shift, &width)))
+			field = { static_cast<ULONG>(offset), shift, width };
+		return field;
+	};
+	auto field = find();
+	if (field || HasKernelSymbols())
+		fields.insert({ std::move(key), field });
+	return field;
 }
