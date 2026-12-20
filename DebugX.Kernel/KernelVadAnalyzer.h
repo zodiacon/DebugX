@@ -48,6 +48,20 @@ namespace DebugX::Analysis {
 		// the one an address is in; -1 if none
 		int Find(ULONG64 address) const;
 		int Height() const;				// the levels; 0: empty
+
+		// the part of the tree under a VAD, itself included: they are next to each other in Vads
+		struct Range {
+			int First{ 0 }, Last{ -1 };		// (inclusive)
+
+			int Count() const {
+				return Last - First + 1;
+			}
+			bool Contains(int index) const {
+				return index >= First && index <= Last;
+			}
+		};
+		Range Subtree(int root) const;
+		int Height(const Range& range) const;
 	};
 
 	//

@@ -34,7 +34,10 @@ private:
 // side has the lower addresses, its right side the higher ones, and the nodes are placed in that order.
 // The process is the one the debugger looks at, or one asked for (Kernel Processes > Show VAD Tree: WM_SHOWVADS) until
 // the debugger looks at another one.
-// The arrow keys go from a node to its parent and children.
+// A pane can also be made for the tree under one VAD (a node's right-click menu: WM_OPENVADS): it stays with that process,
+// and the main frame closes it when the target ends.
+// The arrow keys go from a node to its parent and children. A node's right-click menu can make it the root of the graph, which
+// then has only the tree under it, and go back up from there.
 // The box at the top finds the VAD an address (or an expression) is in, or the next one with the text.
 class CVadsView :
 	public CFrameWindowImpl<CVadsView, CWindow, CControlWinTraits>,
@@ -42,7 +45,8 @@ class CVadsView :
 public:
 	using BaseFrame = CFrameWindowImpl<CVadsView, CWindow, CControlWinTraits>;
 
-	CVadsView() : m_Find(this, 1) {
+	// a process (its _EPROCESS): the pane stays with it, with a VAD (its address) as the root; 0: the VAD Tree pane
+	explicit CVadsView(ULONG64 process = 0, ULONG64 rootVad = 0) : m_Find(this, 1), m_RootVad(rootVad), m_Asked(process), m_Pinned(process != 0) {
 	}
 
 	enum { FindId = 200, GraphId };
@@ -117,18 +121,22 @@ private:
 	void UpdateStatus();
 	// the graph of m_Data's tree
 	void BuildGraph();
-	// all of it, if it can be read then; else its root, at a readable size
+	// makes a VAD the root of the graph (the tree's: all of it is shown)
+	void SetRoot(int index);
+	// all of the graph, if it can be read then; else its root, at a readable size
 	void ShowRoot();
 	void ApplyColors();
 	// the text of the box (an address, a text, an expression): the VAD it finds is selected and shown
 	DebugEngine::Task<void> Find();
 	void SelectVad(int index);
-	// the VAD next to one in the tree, -1 if there is none; of none: the root. Child: the left one, else the right one
+	// the VAD next to one in the graph, -1 if there is none; of none: the root. Child: the left one, else the right one
 	enum class Direction { Parent, Left, Right, Child };
 	int Neighbor(int index, Direction direction) const;
 	void OnGraphArrow(UINT key);
 	// the index of a node's VAD, -1 for none
 	int VadOf(NodeGraphCtrl::NodeId node) const;
+	// the index of the VAD at an address (the structure's), -1 for none
+	int IndexOf(ULONG64 vad) const;
 	std::wstring VadText(const DebugX::Analysis::KernelVad& vad) const;
 	void ShowDetails(const DebugX::Analysis::KernelVad& vad);
 
@@ -136,10 +144,14 @@ private:
 	CStatic m_Status;
 	CVadGraph m_Graph;
 	Snapshot m_Data;
-	std::vector<NodeGraphCtrl::NodeId> m_Nodes;		// of each VAD
+	std::vector<NodeGraphCtrl::NodeId> m_Nodes;		// of each VAD; InvalidNode: not in the graph
 	std::unordered_map<NodeGraphCtrl::NodeId, int> m_VadOfNode;
+	ULONG64 m_RootVad{ 0 };			// the VAD (its address) chosen as the graph's root; 0: the tree's own
+	int m_Root{ -1 };				// the graph's root, and the VADs under it
+	DebugX::Analysis::VadTree::Range m_Shown;
 	ULONG64 m_Asked{ 0 };			// the process asked for; 0: the one the debugger looks at
 	ULONG64 m_AskedAt{ 0 };			// ... while the debugger looked at this one (0: not known yet)
+	const bool m_Pinned;			// always the process asked for
 	bool m_LeftToRight{ false };
 	Lifetime m_Lifetime;
 };

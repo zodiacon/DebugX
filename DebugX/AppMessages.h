@@ -28,3 +28,27 @@ constexpr UINT WM_SHOWVADS = WM_APP + 3;
 inline void ShowVads(HWND from, ULONG64 process) {
 	::SendMessage(::GetAncestor(from, GA_ROOTOWNER), WM_SHOWVADS, 0, reinterpret_cast<LPARAM>(&process));
 }
+
+// to the main frame, from a VAD Tree pane (wParam): open a pane of its own for the tree under a VAD (lParam: OpenVadsInfo,
+// valid during the call), next to the one that asks
+constexpr UINT WM_OPENVADS = WM_APP + 4;
+
+struct OpenVadsInfo {
+	ULONG64 Process;	// the _EPROCESS
+	ULONG64 Vad;		// the address of the one that is the root there
+	PCWSTR State;		// what the new pane's LoadState gets: it looks like the one that asks
+};
+
+inline void OpenVads(HWND from, const OpenVadsInfo& info) {
+	::SendMessage(::GetAncestor(from, GA_ROOTOWNER), WM_OPENVADS, reinterpret_cast<WPARAM>(from), reinterpret_cast<LPARAM>(&info));
+}
+
+// to the main frame, from a pane (wParam): its title is now lParam (PCWSTR, valid during the call)
+constexpr UINT WM_SETPANETITLE = WM_APP + 5;
+
+inline void SetPaneTitle(HWND pane, PCWSTR title) {
+	::SendMessage(::GetAncestor(pane, GA_ROOTOWNER), WM_SETPANETITLE, reinterpret_cast<WPARAM>(pane), reinterpret_cast<LPARAM>(title));
+}
+
+// the main frame, to itself: close the panes WM_OPENVADS opened (their target has ended)
+constexpr UINT WM_CLOSEVADPANES = WM_APP + 6;

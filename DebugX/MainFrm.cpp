@@ -21,6 +21,7 @@
 #include "EventFilterText.h"
 #include "SymbolPathsDlg.h"
 #include "SourceView.h"
+#include "VadsView.h"
 #include "RecentTargets.h"
 #include "SavedBreakpoints.h"
 #include "InputDlg.h"
@@ -47,6 +48,13 @@ namespace {
 
 	bool FileExists(const std::wstring& path) {
 		return !path.empty() && ::GetFileAttributes(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+	}
+
+	// a pane for the tree under a VAD (WM_OPENVADS)
+	constexpr std::wstring_view VadsIdPrefix = L"vads:";
+
+	bool IsVadsId(std::wstring_view id) {
+		return id.starts_with(VadsIdPrefix);
 	}
 
 	// layouts saved before there were default layouts are not restored
@@ -872,6 +880,7 @@ void CMainFrame::OnTargetEnded() {
 	SetTargetName({});
 	m_BreakpointsKey.clear();
 	m_AnalyzeOnBreak = false;
+	PostMessage(WM_CLOSEVADPANES);
 }
 
 void CMainFrame::OnException(const ExceptionData& data) {
@@ -1757,6 +1766,91 @@ LRESULT CMainFrame::OnShowVads(UINT, WPARAM, LPARAM lParam, BOOL&) {
 	return 0;
 }
 
+LRESULT CMainFrame::OnOpenVads(UINT, WPARAM wParam, LPARAM lParam, BOOL&) {
+	auto& info = *reinterpret_cast<const OpenVadsInfo*>(lParam);
+	auto& layout = m_Dock.Layout();
+	auto main = layout.FindPane(L"vads");
+	auto registered = PaneRegistry::Get().Find(L"vads");
+	if (!main || !registered)
+		return 0;
+
+	DockGroup* group = nullptr;
+	for (auto& pane : layout.Panes()) {
+		if (pane->hWnd == reinterpret_cast<HWND>(wParam))
+			group = pane->Group();
+	}
+	PaneDesc desc;
+	desc.Id = std::format(L"{}{:X}:{:X}:{}", VadsIdPrefix, info.Process, info.Vad, ++m_VadPanes);
+	desc.Title = registered->Title;		// (until it has read the tree: WM_SETPANETITLE)
+	desc.Icon = main->Icon;
+	desc.Kind = registered->Kind;
+	desc.DefaultSide = registered->Side;
+	desc.PreferredSize = registered->Size;
+	auto pane = layout.AddPane(desc);
+	if (!pane)
+		return 0;
+	m_VadsState = info.State;
+	if (group)
+		layout.DockTo(pane, group, DockPosition::Tab);
+	m_Dock.ShowPane(pane);
+	return 0;
+}
+
+HWND CMainFrame::CreateVadsView(const DockPane& pane, HWND parent) {
+	ULONG64 process = 0, vad = 0;
+	if (swscanf_s(pane.Id().c_str() + VadsIdPrefix.size(), L"%llX:%llX", &process, &vad) != 2)
+		return nullptr;
+	auto view = new CVadsView(process, vad);
+	auto hWnd = view->Create(parent);
+	if (!hWnd) {
+		delete view;
+		return nullptr;
+	}
+	view->LoadState(m_VadsState.c_str());
+	return hWnd;
+}
+
+void CMainFrame::RemoveVadsPane(DockPane* pane) {
+	if (pane->hWnd)
+		::DestroyWindow(pane->hWnd);
+	m_Dock.Layout().RemovePane(pane);
+}
+
+LRESULT CMainFrame::OnCloseVadPanes(UINT, WPARAM, LPARAM, BOOL&) {
+	std::vector<DockPane*> panes;
+	for (auto& pane : m_Dock.Layout().Panes()) {
+		if (IsVadsId(pane->Id()))
+			panes.push_back(pane.get());
+	}
+	if (panes.empty())
+		return 0;
+
+	// a menu can be up, of one of them: its window must not go while that runs
+	GUITHREADINFO info{ sizeof(info) };
+	if (::GetGUIThreadInfo(::GetCurrentThreadId(), &info) && (info.flags & GUI_INMENUMODE)) {
+		::EndMenu();
+		PostMessage(WM_CLOSEVADPANES);
+		return 0;
+	}
+	for (auto pane : panes) {
+		// (a hidden one, which another layout did not have, cannot be closed; closing ends in OnPaneClosed)
+		if (!pane->Group() || !m_Dock.ClosePane(pane))
+			RemoveVadsPane(pane);
+	}
+	return 0;
+}
+
+LRESULT CMainFrame::OnSetPaneTitle(UINT, WPARAM wParam, LPARAM lParam, BOOL&) {
+	for (auto& pane : m_Dock.Layout().Panes()) {
+		if (pane->hWnd && pane->hWnd == reinterpret_cast<HWND>(wParam)) {
+			pane->Title = reinterpret_cast<PCWSTR>(lParam);
+			m_Dock.RefreshPane(pane.get());
+			break;
+		}
+	}
+	return 0;
+}
+
 Task<void> CMainFrame::AddBreakpoint(BreakpointSettings settings) {
 	auto alive = m_Lifetime.Watch();
 
@@ -1837,6 +1931,8 @@ void CMainFrame::InitDock() {
 	m_Dock.SetContentFactory([this](DockPane& pane, HWND parent) -> HWND {
 		if (SourceDocuments::IsSourceId(pane.Id()))
 			return m_Sources.CreateView(pane, parent);
+		if (IsVadsId(pane.Id()))
+			return CreateVadsView(pane, parent);
 		auto info = PaneRegistry::Get().Find(pane.Id());
 		return info ? PaneRegistry::Get().CreatePane(*info, parent) : nullptr;
 		});
@@ -1845,7 +1941,10 @@ void CMainFrame::InitDock() {
 		return m_Sources.MakePane(layout, id);
 		});
 	m_Dock.OnPaneClosed = [this](DockPane* pane) {
-		m_Sources.OnPaneClosed(pane);
+		if (pane && IsVadsId(pane->Id()))
+			RemoveVadsPane(pane);
+		else
+			m_Sources.OnPaneClosed(pane);
 		};
 
 	auto& registry = PaneRegistry::Get();

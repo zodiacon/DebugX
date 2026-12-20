@@ -45,6 +45,10 @@ Task<void> VadSuite(DebuggerX& dbg) {
 			links = links && (v[i].Left < i) && (v[i].Right < 0 || v[i].Right > i) && (i == tree.Root || v[i].Parent >= 0);
 		}
 		Check(links && tree.Height() == 4, "every child has its parent, a level down");
+		auto all = tree.Subtree(tree.Root), low = tree.Subtree(2), high = tree.Subtree(8), leaf = tree.Subtree(11), nothing = tree.Subtree(-1);
+		Check(all.First == 0 && all.Last == 11 && low.First == 0 && low.Last == 4 && high.First == 6 && high.Last == 11, "the tree under a VAD");
+		Check(tree.Height(all) == 4 && tree.Height(high) == 3 && leaf.Count() == 1 && tree.Height(leaf) == 1 && nothing.Count() == 0
+			&& tree.Height(nothing) == 0 && low.Contains(4) && !low.Contains(5), "its levels, a leaf's and none's");
 		Check(v[0].Address == vads, "a VAD's address");
 		Check(v[3].Start == 0x40000 && v[3].End == 0x45FFF && v[3].Size() == 0x6000, "a range");
 		Check(v[3].HasFlags && v[3].Private && v[3].Type == VadType::None && v[3].Commit == 3 && VadProtectionName(v[3].Protection) == L"READWRITE"

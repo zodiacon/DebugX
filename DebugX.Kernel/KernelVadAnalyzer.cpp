@@ -18,10 +18,31 @@ int VadTree::Find(ULONG64 address) const {
 }
 
 int VadTree::Height() const {
-	int height = 0;
-	for (auto& vad : Vads)
-		height = (std::max)(height, vad.Depth + 1);
-	return height;
+	return Height(Range{ 0, static_cast<int>(Vads.size()) - 1 });
+}
+
+VadTree::Range VadTree::Subtree(int root) const {
+	if (root < 0 || root >= static_cast<int>(Vads.size()))
+		return {};
+	// (in address order: from the last one on the left to the last one on the right)
+	Range range{ root, root };
+	while (Vads[range.First].Left >= 0)
+		range.First = Vads[range.First].Left;
+	while (Vads[range.Last].Right >= 0)
+		range.Last = Vads[range.Last].Right;
+	return range;
+}
+
+int VadTree::Height(const Range& range) const {
+	if (range.Count() <= 0)
+		return 0;
+	// (the least depth is the range's root's)
+	int least = Vads[range.First].Depth, most = least;
+	for (int i = range.First; i <= range.Last; i++) {
+		least = (std::min)(least, Vads[i].Depth);
+		most = (std::max)(most, Vads[i].Depth);
+	}
+	return most - least + 1;
 }
 
 KernelVadAnalyzer::KernelVadAnalyzer(IDebugClient* client, PCSTR module) : KernelAnalyzerBase(client, module), m_Objects(client) {

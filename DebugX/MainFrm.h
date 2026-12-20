@@ -51,6 +51,9 @@ public:
 		MESSAGE_HANDLER(WM_ADDWATCH, OnAddWatch)
 		MESSAGE_HANDLER(WM_GOTODISASSEMBLY, OnGoToDisassembly)
 		MESSAGE_HANDLER(WM_SHOWVADS, OnShowVads)
+		MESSAGE_HANDLER(WM_OPENVADS, OnOpenVads)
+		MESSAGE_HANDLER(WM_CLOSEVADPANES, OnCloseVadPanes)
+		MESSAGE_HANDLER(WM_SETPANETITLE, OnSetPaneTitle)
 		MESSAGE_HANDLER(WM_DROPFILES, OnDropFiles)
 		MESSAGE_HANDLER(WM_SIZE, OnSize)
 		NOTIFY_CODE_HANDLER(TTN_GETDISPINFOW, OnToolTipText)
@@ -262,6 +265,13 @@ private:
 	LRESULT OnGoToDisassembly(UINT, WPARAM, LPARAM lParam, BOOL&);
 	// shows the VAD Tree pane, of a process (WM_SHOWVADS, from a pane)
 	LRESULT OnShowVads(UINT, WPARAM, LPARAM lParam, BOOL&);
+	// the panes for the tree under a VAD ("vads:<process>:<VAD>:<number>"), made when asked for (WM_OPENVADS) and removed
+	// when they are closed or the target ends; a saved layout does not bring them back (the addresses mean nothing then)
+	LRESULT OnOpenVads(UINT, WPARAM wParam, LPARAM lParam, BOOL&);
+	LRESULT OnCloseVadPanes(UINT, WPARAM, LPARAM, BOOL&);
+	HWND CreateVadsView(const WTLDock::DockPane& pane, HWND parent);
+	void RemoveVadsPane(WTLDock::DockPane* pane);
+	LRESULT OnSetPaneTitle(UINT, WPARAM wParam, LPARAM lParam, BOOL&);
 	// the toolbar buttons' tips: the text of their menu items
 	LRESULT OnToolTipText(int, LPNMHDR pnmh, BOOL& bHandled);
 	LRESULT OnRecentTarget(WORD, WORD id, HWND, BOOL&);
@@ -292,6 +302,8 @@ private:
 private:
 	WTLDock::CDockHost m_Dock;
 	SourceDocuments m_Sources;
+	unsigned m_VadPanes{ 0 };		// how many were opened (their ids' numbers)
+	std::wstring m_VadsState;		// the state the next one starts with
 	// how the target being debugged was launched (Run Executable); none: it was attached to or opened
 	struct Launch {
 		CString ExePath, Arguments, WorkingDir;

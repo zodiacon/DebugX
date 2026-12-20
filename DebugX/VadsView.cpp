@@ -137,13 +137,15 @@ void CVadsView::ApplyColors() {
 LRESULT CVadsView::OnShowVads(UINT, WPARAM, LPARAM lParam, BOOL&) {
 	m_Asked = *reinterpret_cast<const ULONG64*>(lParam);
 	m_AskedAt = 0;
+	// (all of it, also when it is the process shown already)
+	SetRoot(m_Data.Tree.Root);
 	RequestRefresh();
 	return 0;
 }
 
 void CVadsView::OnTargetEnded() {
 	m_Data = {};
-	m_Asked = m_AskedAt = 0;
+	m_Asked = m_AskedAt = m_RootVad = 0;
 	BuildGraph();
 	UpdateStatus();
 	MarkDirty();
@@ -176,12 +178,12 @@ Task<void> CVadsView::Refresh() {
 	// (shared with the debug thread, which can outlive the window)
 	auto data = std::make_shared<Snapshot>();
 	const auto asked = m_Asked;
-	co_await DebugManager::RunAsync([data, asked, askedAt = m_AskedAt](IDebugClient* client) -> HRESULT {
+	co_await DebugManager::RunAsync([data, asked, askedAt = m_AskedAt, pinned = m_Pinned](IDebugClient* client) -> HRESULT {
 		CComQIPtr<IDebugSystemObjects2> system(client);
 		if (system)
 			system->GetImplicitProcessDataOffset(&data->Implicit);
 		// (the one asked for, until the debugger looks at another than it did then)
-		data->Process = asked && (askedAt == 0 || askedAt == data->Implicit) ? asked : data->Implicit;
+		data->Process = pinned || (asked && (askedAt == 0 || askedAt == data->Implicit)) ? asked : data->Implicit;
 		if (!data->Process)
 			return E_FAIL;
 		KernelVadAnalyzer vads(client);
@@ -198,7 +200,7 @@ Task<void> CVadsView::Refresh() {
 		co_return;
 
 	// (another one can have been asked for meanwhile: then it is refreshed again)
-	if (m_Asked == asked) {
+	if (m_Asked == asked && !m_Pinned) {
 		if (data->Process == asked)
 			m_AskedAt = data->Implicit;
 		else
@@ -207,7 +209,7 @@ Task<void> CVadsView::Refresh() {
 
 	const bool sameProcess = data->Process == m_Data.Process && !m_Data.Tree.Vads.empty();
 	if (!sameProcess || !SameTree(data->Tree, m_Data.Tree)) {
-		// the same process: what was selected, and looked at, still is
+		// the same process: what was selected, and looked at, still is, as is the root chosen (unless that one is gone)
 		auto selected = VadOf(m_Graph.GetSelectedNode());
 		const auto address = sameProcess && selected >= 0 ? m_Data.Tree.Vads[selected].Address : 0;
 		CRect rc;
@@ -215,13 +217,15 @@ Task<void> CVadsView::Refresh() {
 		const auto center = m_Graph.ClientToGraph(rc.CenterPoint());
 
 		m_Data = std::move(*data);
+		// (a pane made for a VAD has had no process yet the first time)
+		if (!sameProcess && !m_Pinned)
+			m_RootVad = 0;
+		const auto root = m_RootVad;
 		BuildGraph();
-		if (sameProcess) {
+		if (sameProcess && m_RootVad == root) {
 			m_Graph.CenterOn(center.X, center.Y);
-			for (size_t i = 0; address && i < m_Nodes.size(); i++) {
-				if (m_Data.Tree.Vads[i].Address == address)
-					m_Graph.SelectNode(m_Nodes[i]);
-			}
+			if (auto index = IndexOf(address); m_Shown.Contains(index))
+				m_Graph.SelectNode(m_Nodes[index]);
 		}
 		else
 			ShowRoot();
@@ -245,14 +249,21 @@ void CVadsView::UpdateStatus() {
 			text += tree.Complete ? L"no VADs (an exited process, or one without user-mode memory)" : L"the VADs could not be read";
 		else {
 			ULONG64 commit = 0;
-			for (auto& vad : tree.Vads)
-				commit += vad.Commit;
-			text += std::format(L"{} VADs, {} levels, {} committed", tree.Vads.size(), tree.Height(), SizeText(commit << 12));
+			for (int i = m_Shown.First; i <= m_Shown.Last; i++)
+				commit += tree.Vads[i].Commit;
+			if (m_RootVad)
+				text += std::format(L"under {}: {} of ", RangeText(tree.Vads[m_Root]), m_Shown.Count());
+			text += std::format(L"{} VADs, {} level{}, {} committed", tree.Vads.size(), tree.Height(m_Shown), tree.Height(m_Shown) == 1 ? L"" : L"s", SizeText(commit << 12));
 			if (!tree.Complete)
 				text += L" (not all: some could not be read)";
 		}
 	}
 	m_Status.SetWindowText(text.c_str());
+
+	// (a pane of its own is named after what it shows)
+	if (m_Pinned && !tree.Vads.empty())
+		SetPaneTitle(m_hWnd, (m_RootVad ? std::format(L"VAD {:X} ({})", tree.Vads[m_Root].Start, (PCWSTR)m_Data.Name)
+			: std::format(L"VADs ({})", (PCWSTR)m_Data.Name)).c_str());
 }
 
 std::wstring CVadsView::VadText(const KernelVad& vad) const {
@@ -268,14 +279,22 @@ std::wstring CVadsView::VadText(const KernelVad& vad) const {
 void CVadsView::BuildGraph() {
 	auto& vads = m_Data.Tree.Vads;
 	auto model = std::make_unique<NodeGraphModel>();
-	m_Nodes.clear();
+	m_Nodes.assign(vads.size(), InvalidNode);
 	m_VadOfNode.clear();
+	m_Root = m_RootVad ? IndexOf(m_RootVad) : -1;
+	if (m_Root < 0) {
+		// (without a tree -- not read yet -- the root asked for still is)
+		if (!vads.empty())
+			m_RootVad = 0;
+		m_Root = m_Data.Tree.Root;
+	}
+	m_Shown = m_Data.Tree.Subtree(m_Root);
 
 	// Placed by address one way and by level the other. Between two nodes of the same level there is always one of a level
 	// above (the one their branches part at), so that half of a node's room for each is enough for them not to overlap.
 	const float step = ((m_LeftToRight ? NodeHeight : NodeWidth) + NodeGap) / 2;
 	const float level = (m_LeftToRight ? NodeWidth : NodeHeight) + LevelGap;
-	for (int i = 0; i < static_cast<int>(vads.size()); i++) {
+	for (int i = m_Shown.First; i <= m_Shown.Last; i++) {
 		auto& vad = vads[i];
 		std::wstring label = std::format(L"{}, {}", (PCWSTR)VadKindName(vad), SizeText(vad.Size()));
 		// (the file's name, or the protection; both are in the tooltip)
@@ -290,7 +309,7 @@ void CVadsView::BuildGraph() {
 			label += std::format(L"\n{}", (PCWSTR)name);
 		}
 
-		const float along = i * step, across = vad.Depth * level;
+		const float along = (i - m_Shown.First) * step, across = (vad.Depth - vads[m_Root].Depth) * level;
 		auto id = model->AddNode(std::move(label), m_LeftToRight ? across : along, m_LeftToRight ? along : across, NodeWidth, NodeHeight);
 		auto node = model->GetNode(id);
 		node->Style.FillColor = FillColor(vad);
@@ -298,13 +317,13 @@ void CVadsView::BuildGraph() {
 		node->Style.CornerRadius = 4;
 		node->Content.Title = RangeText(vad);
 		node->Tooltip = VadText(vad);
-		m_Nodes.push_back(id);
+		m_Nodes[i] = id;
 		m_VadOfNode[id] = i;
 	}
 	EdgeStyle style;
 	style.Color = RGB(128, 128, 128);
 	style.Directed = false;
-	for (size_t i = 0; i < vads.size(); i++) {
+	for (int i = m_Shown.First; i <= m_Shown.Last; i++) {
 		for (auto child : { vads[i].Left, vads[i].Right }) {
 			if (child >= 0)
 				model->GetEdge(model->AddEdge(m_Nodes[i], m_Nodes[child]))->Style = style;
@@ -314,20 +333,37 @@ void CVadsView::BuildGraph() {
 	m_Graph.SetModel(model.release());
 }
 
+void CVadsView::SetRoot(int index) {
+	if (index < 0 || index >= static_cast<int>(m_Nodes.size()) || index == m_Root)
+		return;
+	const auto selected = VadOf(m_Graph.GetSelectedNode());
+	m_RootVad = index == m_Data.Tree.Root ? 0 : m_Data.Tree.Vads[index].Address;
+	BuildGraph();
+	ShowRoot();
+	UpdateStatus();
+	// (going up, where it was among the rest)
+	if (m_Shown.Contains(selected)) {
+		m_Graph.SelectNode(m_Nodes[selected]);
+		m_Graph.EnsureVisible(m_Nodes[selected]);
+	}
+}
+
 void CVadsView::ShowRoot() {
-	auto& tree = m_Data.Tree;
 	CRect rc;
 	m_Graph.GetClientRect(&rc);
-	if (tree.Root < 0 || rc.IsRectEmpty())
+	if (m_Root < 0 || rc.IsRectEmpty())
 		return;
 	const float scale = ::GetDpiForWindow(m_Graph) / 96.0f;
 	const auto bounds = m_Graph.GetModel()->GetBounds();
 	if (std::min(rc.Width() / scale / bounds.Width(), rc.Height() / scale / bounds.Height()) >= ReadableZoom) {
 		m_Graph.FitInView();
+		// (a few nodes: not blown up)
+		if (m_Graph.GetZoom() > 1)
+			m_Graph.CenterOn((bounds.Left + bounds.Right) / 2, (bounds.Top + bounds.Bottom) / 2, 1);
 		return;
 	}
 	// the root at the edge the tree grows from
-	auto root = m_Graph.GetModel()->GetNode(m_Nodes[tree.Root]);
+	auto root = m_Graph.GetModel()->GetNode(m_Nodes[m_Root]);
 	auto x = root->X, y = root->Y;
 	if (m_LeftToRight)
 		x += rc.Width() / scale / RootZoom / 2 - NodeWidth / 2 - NodeGap;
@@ -341,9 +377,18 @@ int CVadsView::VadOf(NodeId node) const {
 	return it == m_VadOfNode.end() ? -1 : it->second;
 }
 
+int CVadsView::IndexOf(ULONG64 vad) const {
+	auto& vads = m_Data.Tree.Vads;
+	auto it = std::find_if(vads.begin(), vads.end(), [&](auto& v) { return v.Address == vad; });
+	return it == vads.end() ? -1 : static_cast<int>(it - vads.begin());
+}
+
 void CVadsView::SelectVad(int index) {
 	if (index < 0 || index >= static_cast<int>(m_Nodes.size()))
 		return;
+	// (found outside what is shown)
+	if (!m_Shown.Contains(index))
+		SetRoot(m_Data.Tree.Root);
 	m_Graph.SelectNode(m_Nodes[index]);
 	// (in the middle, and large enough to read)
 	auto node = m_Graph.GetModel()->GetNode(m_Nodes[index]);
@@ -352,10 +397,10 @@ void CVadsView::SelectVad(int index) {
 
 int CVadsView::Neighbor(int index, Direction direction) const {
 	if (index < 0 || index >= static_cast<int>(m_Data.Tree.Vads.size()))
-		return m_Data.Tree.Root;
+		return m_Root;
 	auto& vad = m_Data.Tree.Vads[index];
 	switch (direction) {
-		case Direction::Parent: return vad.Parent;
+		case Direction::Parent: return index == m_Root ? -1 : vad.Parent;
 		case Direction::Left: return vad.Left;
 		case Direction::Right: return vad.Right;
 	}
@@ -393,12 +438,17 @@ Task<void> CVadsView::Find() {
 		co_return;
 	std::wstring text(value);
 
-	// an address; else a text (the next node with it: Enter again goes on); else an expression (a symbol, @rsp, ...)
+	// an address; else a text (the next node with it: Enter again goes on; else one that is not in the graph, when it has
+	// a part of the tree); else an expression (a symbol, @rsp, ...)
 	auto found = -1;
 	if (auto address = ParseAddress(text))
 		found = m_Data.Tree.Find(*address);
 	if (found < 0 && m_Graph.FindNext(text))
 		found = VadOf(m_Graph.GetSelectedNode());
+	for (int i = 0; found < 0 && i < static_cast<int>(m_Nodes.size()); i++) {
+		if (!m_Shown.Contains(i) && ::StrStrIW(VadText(m_Data.Tree.Vads[i]).c_str(), text.c_str()))
+			found = i;
+	}
 	if (found < 0) {
 		ULONG64 address = 0;
 		auto hr = co_await DebugManager::Debugger().Evaluate(text.c_str(), address);
@@ -452,8 +502,12 @@ LRESULT CVadsView::OnGraphContextMenu(int, LPNMHDR hdr, BOOL&) {
 	const bool valid = index >= 0, any = !m_Nodes.empty();
 	// (a copy: the menu runs a message loop, and a refresh can come in it)
 	const auto vad = valid ? m_Data.Tree.Vads[index] : KernelVad{};
+	const auto process = m_Data.Process;
+	// (so that it shows which node the menu is for)
+	if (valid)
+		m_Graph.SelectNode(info->NodeId);
 
-	enum { CmdDetails = 1, CmdVad, CmdCopyVad, CmdCopyStart, CmdCopyText, CmdParent, CmdLeft, CmdRight, CmdRoot, CmdFit, CmdLeftToRight, CmdMap };
+	enum { CmdDetails = 1, CmdVad, CmdNewRoot, CmdNewPane, CmdRootUp, CmdWholeTree, CmdCopyVad, CmdCopyStart, CmdCopyText, CmdParent, CmdLeft, CmdRight, CmdRoot, CmdFit, CmdLeftToRight, CmdMap };
 	CMenu menu;
 	menu.CreatePopupMenu();
 	menu.AppendMenu(flags(valid), CmdDetails, vad.HasFlags && !vad.Private ? L"&Details (dt nt!_MMVAD)" : L"&Details (dt nt!_MMVAD_SHORT)");
@@ -463,11 +517,15 @@ LRESULT CVadsView::OnGraphContextMenu(int, LPNMHDR hdr, BOOL&) {
 	menu.AppendMenu(flags(valid), CmdCopyStart, L"Copy &Start Address");
 	menu.AppendMenu(flags(valid), CmdCopyVad, L"Copy &VAD Address");
 	menu.AppendMenu(MF_SEPARATOR);
-	const auto parent = valid ? Neighbor(index, Direction::Parent) : -1;
-	const auto left = valid ? Neighbor(index, Direction::Left) : -1, right = valid ? Neighbor(index, Direction::Right) : -1;
-	menu.AppendMenu(flags(parent >= 0), CmdParent, L"Go to &Parent");
-	menu.AppendMenu(flags(left >= 0), CmdLeft, L"Go to L&eft Child (lower addresses)");
-	menu.AppendMenu(flags(right >= 0), CmdRight, L"Go to Ri&ght Child (higher addresses)");
+	menu.AppendMenu(flags(valid && index != m_Root), CmdNewRoot, L"Make This the &New Root");
+	menu.AppendMenu(flags(valid), CmdNewPane, L"&Open as the Root of a New Pane");
+	menu.AppendMenu(flags(any && m_RootVad != 0), CmdRootUp, L"Move the Root &Up One Level");
+	menu.AppendMenu(flags(any && m_RootVad != 0), CmdWholeTree, L"Show the &Whole Tree");
+	menu.AppendMenu(MF_SEPARATOR);
+	auto has = [&](Direction direction) { return valid && Neighbor(index, direction) >= 0; };
+	menu.AppendMenu(flags(has(Direction::Parent)), CmdParent, L"Go to &Parent");
+	menu.AppendMenu(flags(has(Direction::Left)), CmdLeft, L"Go to L&eft Child (lower addresses)");
+	menu.AppendMenu(flags(has(Direction::Right)), CmdRight, L"Go to Ri&ght Child (higher addresses)");
 	menu.AppendMenu(flags(any), CmdRoot, L"Go to &Root");
 	menu.AppendMenu(MF_SEPARATOR);
 	menu.AppendMenu(flags(any), CmdFit, L"&Fit in View\tF");
@@ -476,6 +534,11 @@ LRESULT CVadsView::OnGraphContextMenu(int, LPNMHDR hdr, BOOL&) {
 	if (valid)
 		menu.SetMenuDefaultItem(CmdDetails);
 
+	// (by its address: its index can be another one by now)
+	auto go = [&](Direction direction) {
+		if (auto now = IndexOf(vad.Address); now >= 0)
+			SelectVad(Neighbor(now, direction));
+	};
 	switch (menu.TrackPopupMenu(TPM_RETURNCMD | TPM_RIGHTBUTTON, info->ScreenPt.x, info->ScreenPt.y, m_hWnd)) {
 		case CmdDetails: ShowDetails(vad); break;
 		// (1: this one only, in detail)
@@ -483,10 +546,17 @@ LRESULT CVadsView::OnGraphContextMenu(int, LPNMHDR hdr, BOOL&) {
 		case CmdCopyVad: ClipboardHelper::CopyText(m_hWnd, std::format(L"0x{:X}", vad.Address).c_str()); break;
 		case CmdCopyStart: ClipboardHelper::CopyText(m_hWnd, std::format(L"0x{:X}", vad.Start).c_str()); break;
 		case CmdCopyText: ClipboardHelper::CopyText(m_hWnd, VadText(vad).c_str()); break;
-		case CmdParent: SelectVad(parent); break;
-		case CmdLeft: SelectVad(left); break;
-		case CmdRight: SelectVad(right); break;
-		case CmdRoot: SelectVad(m_Data.Tree.Root); break;
+		case CmdNewRoot: SetRoot(IndexOf(vad.Address)); break;
+		case CmdNewPane: OpenVads(m_hWnd, { process, vad.Address, SaveState().c_str() }); break;
+		case CmdRootUp:
+			if (m_RootVad && m_Root >= 0)
+				SetRoot(m_Data.Tree.Vads[m_Root].Parent);
+			break;
+		case CmdWholeTree: SetRoot(m_Data.Tree.Root); break;
+		case CmdParent: go(Direction::Parent); break;
+		case CmdLeft: go(Direction::Left); break;
+		case CmdRight: go(Direction::Right); break;
+		case CmdRoot: SelectVad(m_Root); break;
 		case CmdFit: m_Graph.FitInView(); break;
 		case CmdLeftToRight:
 			m_LeftToRight = !m_LeftToRight;
