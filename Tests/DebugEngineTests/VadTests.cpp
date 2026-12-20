@@ -18,6 +18,7 @@ Task<void> VadSuite(DebuggerX& dbg) {
 	co_await dbg.Go();
 
 	VadTree tree, empty, loop, broken;
+	ULONG64 readable = 0, unreadable = 1, searched = 0, unused = 0;
 	auto start = ::GetTickCount64();
 	auto process = co_await Eval(dbg, L"vads!g_Process"), none = co_await Eval(dbg, L"vads!g_Empty");
 	auto loops = co_await Eval(dbg, L"vads!g_Loop"), breaks = co_await Eval(dbg, L"vads!g_Broken"), vads = co_await Eval(dbg, L"vads!g_Vads");
@@ -27,6 +28,9 @@ Task<void> VadSuite(DebuggerX& dbg) {
 		empty = analyzer.GetTree(none);
 		loop = analyzer.GetTree(loops);
 		broken = analyzer.GetTree(breaks);
+		// (the shared user data page; the first 64 KB, which are never there)
+		readable = analyzer.FindReadable(0x7FFE0000, 0x7FFE0FFF, unused);
+		unreadable = analyzer.FindReadable(0, 0xFFFF, searched);
 		return S_OK;
 		});
 	for (auto& v : tree.Vads)
@@ -54,13 +58,17 @@ Task<void> VadSuite(DebuggerX& dbg) {
 		Check(v[3].HasFlags && v[3].Private && v[3].Type == VadType::None && v[3].Commit == 3 && VadProtectionName(v[3].Protection) == L"READWRITE"
 			&& VadKindName(v[3]) == L"Private", "private memory");
 		Check(VadProtectionName(v[9].Protection) == L"READWRITE | GUARD", "a guard page");
-		Check(v[9].Commit == 0, "a commit charge of all ones is none");
+		Check(v[9].Commit == 0 && !v[9].HasCommit && !v[9].IsReserved(), "a commit charge of all ones is none");
+		auto reserved = v[3];
+		reserved.Commit = 0;
+		Check(v[3].HasCommit && !v[3].IsReserved() && reserved.IsReserved() && !v[10].IsReserved(), "what is only reserved");
 		Check(!v[10].Private && v[10].ControlArea != 0 && v[10].FileObject == 0 && VadKindName(v[10]) == L"Pagefile Section", "a section of the paging file");
 		Check(v[11].Start == 0x7FFC12340000 && v[11].Type == VadType::ImageMap && v[11].Commit == 18
 			&& VadProtectionName(v[11].Protection) == L"EXECUTE_WRITECOPY", "an image, above 4 GB of pages");
 		Check(v[11].FileName == L"\\Windows\\System32\\ntdll.dll", "its file");
 		Check(tree.Find(0x45FFF) == 3 && tree.Find(0x46000) == -1 && tree.Find(0xFFF) == -1 && tree.Find(0x7FFC12345678) == 11, "the VAD of an address");
 	}
+	Check(readable == 0x7FFE0000 && unreadable == 0 && searched == 0x10000, "the first readable page of a range, or none");
 	Check(empty.Valid && empty.Complete && empty.Vads.empty() && empty.Root == -1, "a process without VADs");
 	Check(loop.Valid && !loop.Complete && loop.Vads.size() == 3, "links that go round end, with what was found");
 	Check(broken.Valid && !broken.Complete && broken.Vads.size() == 2 && broken.Root == 0 && broken.Vads[0].Right == 1, "a link that cannot be read: the rest is there");

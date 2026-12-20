@@ -145,7 +145,8 @@ VadTree KernelVadAnalyzer::GetTree(ULONG64 process) const {
 			if (commit >= 0 && commitBits) {
 				auto low = commitBits.Get(at(commit + commitBits.Offset, ULONG{}));
 				// (all ones: no charge is kept for it)
-				if (low != commitBits.Get(~0ull))
+				vad.HasCommit = low != commitBits.Get(~0ull);
+				if (vad.HasCommit)
 					vad.Commit = low | static_cast<ULONG64>(at(commitHigh, UCHAR{})) << commitBits.Width;
 			}
 			p.Right = at(node + right, ULONG64{});
@@ -196,6 +197,27 @@ VadTree KernelVadAnalyzer::GetTree(ULONG64 process) const {
 			vad.FileName = m_Objects.ReadUnicodeString(vad.FileObject + fileName);
 	}
 	return tree;
+}
+
+ULONG64 KernelVadAnalyzer::FindReadable(ULONG64 start, ULONG64 end, ULONG64& searched) const {
+	constexpr ULONGLONG MaxTime = 3000;		// msec
+	constexpr ULONG64 PageSize = 1ull << PageShift;
+	const auto began = ::GetTickCount64();
+	searched = 0;
+	for (auto address = start; address <= end; ) {
+		BYTE value;
+		ULONG read = 0;
+		if (SUCCEEDED(Data()->ReadVirtual(address, &value, 1, &read)) && read == 1)
+			return address;
+		auto next = (address & ~(PageSize - 1)) + PageSize;
+		if (next <= address)
+			break;
+		address = next;
+		searched = address - start;
+		if (::GetTickCount64() - began > MaxTime)
+			break;
+	}
+	return 0;
 }
 
 CString DebugX::Analysis::VadKindName(const KernelVad& vad) {

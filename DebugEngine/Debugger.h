@@ -132,6 +132,7 @@ namespace DebugEngine {
 
 		Task<HRESULT> Evaluate(PCWSTR expression, ULONG64& value) override;
 		Task<HRESULT> ReadMemory(ULONG64 address, std::vector<BYTE>& buffer, ULONG size) override;
+		Task<HRESULT> ReadMemoryBlock(ULONG64 address, std::vector<BYTE>& buffer, ULONG size, std::vector<MemoryRange>& unreadable) override;
 		Task<HRESULT> WriteMemory(ULONG64 address, std::vector<BYTE> data) override;
 		Task<HRESULT> SetRegister(PCWSTR name, PCWSTR value) override;
 

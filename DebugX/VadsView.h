@@ -139,6 +139,9 @@ private:
 	int IndexOf(ULONG64 vad) const;
 	std::wstring VadText(const DebugX::Analysis::KernelVad& vad) const;
 	void ShowDetails(const DebugX::Analysis::KernelVad& vad);
+	// a VAD's memory in a Memory pane, from the first page that can be read. It is read in the process the debugger looks
+	// at: when the VAD is another's, it asks whether to switch to that one.
+	DebugEngine::Task<void> ShowVadMemory(ULONG64 process, DebugX::Analysis::KernelVad vad);
 
 	CContainedWindowT<CEdit> m_Find;
 	CStatic m_Status;

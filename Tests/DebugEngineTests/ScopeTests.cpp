@@ -82,6 +82,31 @@ Task<void> ScopeSuite(DebuggerX& dbg) {
 	Check(back.size() == 1 && back[0] == 'X', "eb wrote");
 	Check(g_Events.MemoryChanged >= 1, "eb raises MemoryChanged");
 
+	// ---- reading what cannot be read
+	hr = co_await dbg.ReadMemory(0x10, back, 16);
+	Check(FAILED(hr) && back.empty(), "ReadMemory of an unmapped address fails, with no bytes");
+	std::vector<MemoryRange> unreadable;
+	hr = co_await dbg.ReadMemoryBlock(0x10, back, 0x2000, unreadable);
+	Check(SUCCEEDED(hr) && back.size() == 0x2000 && unreadable.size() == 1 && unreadable[0].Offset == 0 && unreadable[0].Size == 0x2000,
+		"ReadMemoryBlock of unmapped memory: all of it is unreadable");
+	hr = co_await dbg.ReadMemoryBlock(str, back, 4, unreadable);
+	Check(SUCCEEDED(hr) && back.size() == 4 && back[0] == 'X' && unreadable.empty(), "ReadMemoryBlock of readable memory: nothing is unreadable");
+	hr = co_await dbg.ReadMemoryBlock(~0ull - 15, back, 64, unreadable);
+	Check(SUCCEEDED(hr) && back.size() == 16 && unreadable.size() == 1 && unreadable[0].Size == 16, "ReadMemoryBlock stops at the last address");
+	// around the page at 0x7FFE0000 that every process has (KUSER_SHARED_DATA), each page as ReadMemory has it
+	constexpr ULONG64 around = 0x7FFD8800;
+	hr = co_await dbg.ReadMemoryBlock(around, back, 0x10000, unreadable);
+	bool pages = SUCCEEDED(hr) && back.size() == 0x10000, some = false, none = false;
+	for (ULONG offset = 0; pages && offset < back.size(); offset += 0x800) {
+		std::vector<BYTE> one;
+		const bool readable = SUCCEEDED(co_await dbg.ReadMemory(around + offset, one, 1)) && one.size() == 1;
+		const bool hole = std::any_of(unreadable.begin(), unreadable.end(), [&](auto& r) { return offset >= r.Offset && offset < r.Offset + r.Size; });
+		pages = readable != hole;
+		(readable ? some : none) = true;
+	}
+	Check(pages && some && none, "ReadMemoryBlock reads on past what cannot be read");
+	Check(back.size() == 0x10000 && memcmp(back.data() + 0x7800 + 0x30, L"C:\\", 4) == 0, "the bytes after a hole are in their place");
+
 	hr = co_await dbg.WriteMemory(0x10, { 1, 2, 3 });
 	Check(FAILED(hr), "a write to an unmapped address fails");
 

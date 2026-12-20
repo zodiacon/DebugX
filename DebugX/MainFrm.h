@@ -52,6 +52,7 @@ public:
 		MESSAGE_HANDLER(WM_GOTODISASSEMBLY, OnGoToDisassembly)
 		MESSAGE_HANDLER(WM_SHOWVADS, OnShowVads)
 		MESSAGE_HANDLER(WM_OPENVADS, OnOpenVads)
+		MESSAGE_HANDLER(WM_SHOWMEMORY, OnShowMemory)
 		MESSAGE_HANDLER(WM_CLOSEVADPANES, OnCloseVadPanes)
 		MESSAGE_HANDLER(WM_SETPANETITLE, OnSetPaneTitle)
 		MESSAGE_HANDLER(WM_DROPFILES, OnDropFiles)
@@ -265,6 +266,8 @@ private:
 	LRESULT OnGoToDisassembly(UINT, WPARAM, LPARAM lParam, BOOL&);
 	// shows the VAD Tree pane, of a process (WM_SHOWVADS, from a pane)
 	LRESULT OnShowVads(UINT, WPARAM, LPARAM lParam, BOOL&);
+	// shows a Memory pane, with a block of memory (WM_SHOWMEMORY, from a pane)
+	LRESULT OnShowMemory(UINT, WPARAM, LPARAM lParam, BOOL&);
 	// the panes for the tree under a VAD ("vads:<process>:<VAD>:<number>"), made when asked for (WM_OPENVADS) and removed
 	// when they are closed or the target ends; a saved layout does not bring them back (the addresses mean nothing then)
 	LRESULT OnOpenVads(UINT, WPARAM wParam, LPARAM lParam, BOOL&);

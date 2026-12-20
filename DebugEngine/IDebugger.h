@@ -146,6 +146,11 @@ namespace DebugEngine {
 	};
 
 	// a handle of the current process (EnumHandles)
+	// Bytes of a block of memory, from its start (ReadMemoryBlock)
+	struct MemoryRange {
+		ULONG Offset, Size;
+	};
+
 	struct HandleInfo {
 		ULONG64 Handle{ 0 };
 		std::wstring Type;
@@ -540,6 +545,12 @@ namespace DebugEngine {
 		// reads target memory; 'buffer' is resized to however many bytes were actually read (can be less than
 		// requested at the end of a readable region, or empty if none of it is)
 		virtual Task<HRESULT> ReadMemory(ULONG64 address, std::vector<BYTE>& buffer, ULONG size) = 0;
+		// Reads what can be read of a block, also past what cannot: 'buffer' is all of it ('size' bytes; less only where the
+		// address space ends), with zeros for the bytes in 'unreadable' (in order, apart from each other). S_OK also if
+		// nothing could be read.
+		virtual Task<HRESULT> ReadMemoryBlock(ULONG64 address, std::vector<BYTE>& buffer, ULONG size, std::vector<MemoryRange>& unreadable) {
+			co_return E_NOTIMPL;
+		}
 		// writes target memory (all of it, or it fails: ERROR_PARTIAL_COPY if only some could be); MemoryChanged follows,
 		// delivered before the task completes
 		virtual Task<HRESULT> WriteMemory(ULONG64 address, std::vector<BYTE> data) = 0;

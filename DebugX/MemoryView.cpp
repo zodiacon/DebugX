@@ -87,6 +87,16 @@ LRESULT CMemoryView::OnSetFocus(UINT, WPARAM, LPARAM, BOOL&) {
 	return 0;
 }
 
+LRESULT CMemoryView::OnShowMemory(UINT, WPARAM, LPARAM lParam, BOOL&) {
+	auto& block = *reinterpret_cast<const MemoryBlock*>(lParam);
+	const auto most = DebugManager::Session().Target() == TargetType::LiveKernel ? MaxRemoteBlock : MaxBlock;
+	m_Size = static_cast<ULONG>(std::min<ULONG64>(block.Size, most));
+	m_Expression.Format(L"0x%llX", block.Address);
+	m_AddressEdit.SetWindowText(m_Expression);
+	RequestRefresh();
+	return 0;
+}
+
 LRESULT CMemoryView::OnGo(WORD, WORD, HWND, BOOL&) {
 	Go();
 	return 0;
@@ -106,6 +116,9 @@ void CMemoryView::Go() {
 	if (expr.IsEmpty())
 		return;
 
+	// (the block shown stays one, as long as it is the same place)
+	if (expr != m_Expression)
+		m_Size = ChunkSize;
 	m_Expression = expr;
 	RequestRefresh();
 }
@@ -209,6 +222,7 @@ void CMemoryView::LoadState(PCWSTR state) {
 }
 
 void CMemoryView::OnTargetEnded() {
+	m_Size = ChunkSize;
 	m_Hex.SetBufferManager(nullptr);
 	m_Buffer.reset();
 	m_Hex.SetSize(0);
@@ -254,7 +268,8 @@ Task<void> CMemoryView::Refresh() {
 	}
 
 	std::vector<BYTE> data;
-	co_await DebugManager::Debugger().ReadMemory(address, data, ChunkSize);
+	std::vector<MemoryRange> unreadable;
+	co_await DebugManager::Debugger().ReadMemoryBlock(address, data, m_Size, unreadable);
 	if (!*alive)
 		co_return;
 
@@ -262,27 +277,32 @@ Task<void> CMemoryView::Refresh() {
 	const bool samePlace = m_Buffer && m_Buffer->GetAddress() == address;
 	const auto caret = samePlace ? m_Hex.GetCaretOffset() : 0;
 
+	const auto size = static_cast<int64_t>(data.size());
+	auto buffer = std::make_unique<TargetMemoryBuffer>(address, std::move(data), unreadable, [this](ULONG64 address, std::vector<BYTE> data) {
+		Write(address, std::move(data));
+		});
+
 	// what changed since the last refresh of the same place (a stop, a step, a write): runs of bytes [offset, length)
 	std::vector<std::pair<int64_t, int64_t>> changed;
 	if (samePlace && m_Buffer->GetSize() > 0) {
-		const auto common = std::min<int64_t>(m_Buffer->GetSize(), static_cast<int64_t>(data.size()));
-		const auto old = m_Buffer->GetRawData(0);
-		for (int64_t i = 0; i < common; ) {
-			if (old[i] == data[i]) {
+		const auto common = std::min<int64_t>(m_Buffer->GetSize(), size);
+		const auto old = m_Buffer->GetRawData(0), now = buffer->GetRawData(0);
+		// (also when it can be read now and could not be, or the other way)
+		auto same = [&](int64_t i) {
+			return old[i] == now[i] && m_Buffer->IsReadable(i, 1) == buffer->IsReadable(i, 1);
+		};
+		for (int64_t i = 0; i < common && changed.size() < MaxChanges; ) {
+			if (same(i)) {
 				i++;
 				continue;
 			}
 			auto start = i;
-			while (i < common && old[i] != data[i])
+			while (i < common && !same(i))
 				i++;
 			changed.emplace_back(start, i - start);
 		}
 	}
 
-	const auto size = static_cast<int64_t>(data.size());
-	auto buffer = std::make_unique<TargetMemoryBuffer>(address, std::move(data), [this](ULONG64 address, std::vector<BYTE> data) {
-		Write(address, std::move(data));
-		});
 	m_Hex.SetBufferManager(buffer.get());
 	m_Buffer = std::move(buffer);
 	m_Hex.SetSize(size);
@@ -365,6 +385,7 @@ Task<void> CMemoryView::Search(bool next) {
 		co_return;
 	}
 	// (shown from where it is, selected)
+	m_Size = ChunkSize;
 	m_Expression.Format(L"0x%llX", found);
 	m_AddressEdit.SetWindowText(m_Expression);
 	m_SelectAfterRefresh = static_cast<int64_t>(m_SearchPattern.size());
@@ -400,30 +421,34 @@ void CMemoryView::RenderFormatted() {
 		const auto data = m_Buffer->GetRawData(0);
 		const auto base = m_Buffer->GetAddress();
 		const int perLine = m_Format == Format::Ascii || m_Format == Format::Unicode ? 64 : m_Hex.GetBytesPerLine();
+		// a value, or ?? if it cannot be read
+		auto add = [&](int64_t i, int bytes, int width, const std::wstring& value) {
+			text += m_Buffer->IsReadable(i, bytes) ? value : std::format(L"{:>{}}", L"??", width);
+		};
 		for (int64_t offset = 0; offset < size; offset += perLine) {
 			text += std::format(L"{:016X}  ", base + offset);
 			const auto end = std::min<int64_t>(offset + perLine, size);
 			switch (m_Format) {
 				case Format::Int32:
 					for (auto i = offset; i + 4 <= end; i += 4)
-						text += std::format(L"{:>12}", *reinterpret_cast<const int32_t*>(data + i));
+						add(i, 4, 12, std::format(L"{:>12}", *reinterpret_cast<const int32_t*>(data + i)));
 					break;
 				case Format::Float:
 					for (auto i = offset; i + 4 <= end; i += 4)
-						text += std::format(L"{:>16.8g}", *reinterpret_cast<const float*>(data + i));
+						add(i, 4, 16, std::format(L"{:>16.8g}", *reinterpret_cast<const float*>(data + i)));
 					break;
 				case Format::Double:
 					for (auto i = offset; i + 8 <= end; i += 8)
-						text += std::format(L"{:>26.17g}", *reinterpret_cast<const double*>(data + i));
+						add(i, 8, 26, std::format(L"{:>26.17g}", *reinterpret_cast<const double*>(data + i)));
 					break;
 				case Format::Ascii:
 					for (auto i = offset; i < end; i++)
-						text += data[i] >= 0x20 && data[i] < 0x7F ? static_cast<wchar_t>(data[i]) : L'.';
+						text += !m_Buffer->IsReadable(i, 1) ? L'?' : data[i] >= 0x20 && data[i] < 0x7F ? static_cast<wchar_t>(data[i]) : L'.';
 					break;
 				case Format::Unicode:
 					for (auto i = offset; i + 2 <= end; i += 2) {
 						auto c = *reinterpret_cast<const wchar_t*>(data + i);
-						text += c >= 0x20 && !(c >= 0xD800 && c <= 0xDFFF) && c != 0x7F ? c : L'.';
+						text += !m_Buffer->IsReadable(i, 2) ? L'?' : c >= 0x20 && !(c >= 0xD800 && c <= 0xDFFF) && c != 0x7F ? c : L'.';
 					}
 					break;
 				default:

@@ -43,6 +43,19 @@ inline void OpenVads(HWND from, const OpenVadsInfo& info) {
 	::SendMessage(::GetAncestor(from, GA_ROOTOWNER), WM_OPENVADS, reinterpret_cast<WPARAM>(from), reinterpret_cast<LPARAM>(&info));
 }
 
+// to the main frame (or, from it, to a Memory pane): show a block of memory (lParam: MemoryBlock, valid during the call)
+// in a Memory pane -- the first that is not showing yet, else the last one
+constexpr UINT WM_SHOWMEMORY = WM_APP + 7;
+
+struct MemoryBlock {
+	ULONG64 Address;
+	ULONG64 Size;		// (a large one is not read to its end)
+};
+
+inline void ShowMemory(HWND from, const MemoryBlock& block) {
+	::SendMessage(::GetAncestor(from, GA_ROOTOWNER), WM_SHOWMEMORY, 0, reinterpret_cast<LPARAM>(&block));
+}
+
 // to the main frame, from a pane (wParam): its title is now lParam (PCWSTR, valid during the call)
 constexpr UINT WM_SETPANETITLE = WM_APP + 5;
 

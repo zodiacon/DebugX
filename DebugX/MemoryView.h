@@ -4,6 +4,7 @@
 #include <atltheme.h>		// CBufferedPaintWindowImpl, which CHexControl is built on
 #include <SimpleHexControl.h>
 #include "TargetMemoryBuffer.h"
+#include "AppMessages.h"
 #include "Debugger.h"
 #include "Lifetime.h"
 #include "PaneBase.h"
@@ -16,6 +17,8 @@
 // CanRefresh's usual "the target just broke" trigger implies it should.
 // While a live target is stopped the bytes can be edited (overwrite only: the Insert key is kept from the control):
 // each change is written to the target as it is made (TargetMemoryBuffer), and shows in red until the next refresh.
+// What cannot be read shows as ?? (and cannot be edited), with what can be after it.
+// WM_SHOWMEMORY shows a block: all of it, up to a limit, instead of the fixed size.
 // Right-click: the display format, and Search / Search Next (bytes, a string; in all of the process's memory from the caret).
 // The display format is hex (in the hex control: bytes, words, double or quad words, editable) or, read-only in a text view,
 // signed decimal integers, floats, doubles, ASCII or UTF-16 text -- as dd, df, dD, da, du show them.
@@ -35,6 +38,7 @@ public:
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 		MESSAGE_HANDLER(WM_SIZE, OnSize)
 		MESSAGE_HANDLER(WM_SETFOCUS, OnSetFocus)
+		MESSAGE_HANDLER(WM_SHOWMEMORY, OnShowMemory)
 		MESSAGE_HANDLER(WTLHelper::ThemeChangedMessage, OnThemeChanged)
 		MESSAGE_HANDLER(AppFonts::FontsChangedMessage, OnFontsChanged)
 		COMMAND_HANDLER(GoId, BN_CLICKED, OnGo)
@@ -83,6 +87,7 @@ private:
 	LRESULT OnSize(UINT, WPARAM, LPARAM lParam, BOOL&);
 	LRESULT OnFontsChanged(UINT, WPARAM wParam, LPARAM, BOOL&);
 	LRESULT OnSetFocus(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnShowMemory(UINT, WPARAM, LPARAM lParam, BOOL&);
 	LRESULT OnGo(WORD, WORD, HWND, BOOL&);
 	// the display format: bytes, words, double or quad words; 16 or 32 bytes a line
 	LRESULT OnHexRightClick(int, LPNMHDR hdr, BOOL& handled);
@@ -123,6 +128,9 @@ private:
 	static LRESULT CALLBACK HexSubclassProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 
 	static constexpr ULONG ChunkSize = 4096;
+	// the most that is read of a block, on each refresh: less when it comes over a connection
+	static constexpr ULONG MaxBlock = 1 << 20, MaxRemoteBlock = 1 << 16;
+	static constexpr size_t MaxChanges = 1000;		// shown in red
 
 	CContainedWindowT<CEdit> m_AddressEdit;
 	CButton m_Go;
@@ -131,6 +139,7 @@ private:
 	Format m_Format{ Format::Hex };
 	ULONG64 m_FormattedAddress{ 0 };
 	std::unique_ptr<TargetMemoryBuffer> m_Buffer;
+	ULONG m_Size{ ChunkSize };	// how much is read
 	int m_PendingWrites{ 0 };
 	CString m_Expression;		// what is loaded: re-evaluated on every refresh, so a register expression follows it
 	// what Search looks for, as typed and as bytes; and how much of what it found is selected after the refresh

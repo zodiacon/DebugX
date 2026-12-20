@@ -1766,6 +1766,27 @@ LRESULT CMainFrame::OnShowVads(UINT, WPARAM, LPARAM lParam, BOOL&) {
 	return 0;
 }
 
+LRESULT CMainFrame::OnShowMemory(UINT, WPARAM, LPARAM lParam, BOOL&) {
+	static const struct {
+		PCWSTR Id;
+		WORD Command;
+	} panes[] = {
+		{ L"memory", ID_VIEW_MEMORY }, { L"memory2", ID_VIEW_MEMORY2 }, { L"memory3", ID_VIEW_MEMORY3 }, { L"memory4", ID_VIEW_MEMORY4 },
+	};
+	auto& layout = m_Dock.Layout();
+	for (auto& [id, command] : panes) {
+		auto pane = layout.FindPane(id);
+		if (!pane || (pane->State() != PaneState::Hidden && command != ID_VIEW_MEMORY4))
+			continue;
+		BOOL handled;
+		OnViewPane(0, command, nullptr, handled);
+		if (pane->hWnd)
+			::SendMessage(pane->hWnd, WM_SHOWMEMORY, 0, lParam);
+		break;
+	}
+	return 0;
+}
+
 LRESULT CMainFrame::OnOpenVads(UINT, WPARAM wParam, LPARAM lParam, BOOL&) {
 	auto& info = *reinterpret_cast<const OpenVadsInfo*>(lParam);
 	auto& layout = m_Dock.Layout();

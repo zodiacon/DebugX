@@ -210,6 +210,7 @@ struct DebuggerX::Impl : CComObjectRoot,
 	Task<HRESULT> SetKernelThread(ULONG64 thread);
 	Task<HRESULT> Evaluate(PCWSTR expression, ULONG64& value);
 	Task<HRESULT> ReadMemory(ULONG64 address, std::vector<BYTE>& buffer, ULONG size);
+	Task<HRESULT> ReadMemoryBlock(ULONG64 address, std::vector<BYTE>& buffer, ULONG size, std::vector<MemoryRange>& unreadable);
 	Task<HRESULT> WriteMemory(ULONG64 address, std::vector<BYTE> data);
 	Task<HRESULT> SetRegister(PCWSTR name, PCWSTR value);
 	HRESULT Break();
@@ -1990,8 +1991,47 @@ Task<HRESULT> DebuggerX::Impl::ReadMemory(ULONG64 address, std::vector<BYTE>& bu
 	co_return co_await Run([this, address, &buffer, size] {
 		buffer.resize(size);
 		ULONG read = 0;
-		HR(m_spData->ReadVirtual(address, buffer.data(), size, &read));
-		buffer.resize(read);
+		auto hr = m_spData->ReadVirtual(address, buffer.data(), size, &read);
+		buffer.resize(SUCCEEDED(hr) ? read : 0);
+		HR(hr);
+		return S_OK;
+		});
+}
+
+Task<HRESULT> DebuggerX::Impl::ReadMemoryBlock(ULONG64 address, std::vector<BYTE>& buffer, ULONG size, std::vector<MemoryRange>& unreadable) {
+	co_return co_await Run([this, address, &buffer, size, &unreadable] {
+		constexpr ULONG64 PageSize = 4096;
+		unreadable.clear();
+		buffer.clear();
+		ULONG status;
+		HR(m_spControl->GetExecutionStatus(&status));
+		if (status == DEBUG_STATUS_NO_DEBUGGEE)
+			return E_UNEXPECTED;
+
+		// (not past the last address: 0 - address is how many bytes there are up to it)
+		const auto total = address == 0 ? size : static_cast<ULONG>((std::min<ULONG64>)(size, 0 - address));
+		buffer.resize(total);
+		for (ULONG offset = 0; offset < total; ) {
+			ULONG read = 0;
+			if (SUCCEEDED(m_spData->ReadVirtual(address + offset, buffer.data() + offset, total - offset, &read)) && read > 0) {
+				offset += (std::min)(read, total - offset);
+				continue;
+			}
+			// nothing here: on from the next page, or from before it if the engine knows of memory there (what a minidump
+			// has need not start at a page)
+			const auto current = address + offset;
+			auto skip = PageSize - current % PageSize;
+			ULONG64 next;
+			if (SUCCEEDED(m_spData->GetNextDifferentlyValidOffsetVirtual(current, &next)) && next > current)
+				skip = (std::min)(skip, next - current);
+			const auto count = static_cast<ULONG>((std::min<ULONG64>)(skip, total - offset));
+			::memset(buffer.data() + offset, 0, count);
+			if (!unreadable.empty() && unreadable.back().Offset + unreadable.back().Size == offset)
+				unreadable.back().Size += count;
+			else
+				unreadable.push_back({ offset, count });
+			offset += count;
+		}
 		return S_OK;
 		});
 }
@@ -2430,6 +2470,10 @@ Task<HRESULT> DebuggerX::WriteDump(PCWSTR path, bool full) {
 
 Task<HRESULT> DebuggerX::ReadMemory(ULONG64 address, std::vector<BYTE>& buffer, ULONG size) {
 	return m_Impl->ReadMemory(address, buffer, size);
+}
+
+Task<HRESULT> DebuggerX::ReadMemoryBlock(ULONG64 address, std::vector<BYTE>& buffer, ULONG size, std::vector<MemoryRange>& unreadable) {
+	return m_Impl->ReadMemoryBlock(address, buffer, size, unreadable);
 }
 
 Task<HRESULT> DebuggerX::WriteMemory(ULONG64 address, std::vector<BYTE> data) {

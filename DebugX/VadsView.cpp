@@ -488,6 +488,50 @@ void CVadsView::ShowDetails(const KernelVad& vad) {
 	DebugManager::Debugger().ExecuteCommand(std::format(L"dt nt!{} 0x{:X}", vad.HasFlags && !vad.Private ? L"_MMVAD" : L"_MMVAD_SHORT", vad.Address).c_str());
 }
 
+Task<void> CVadsView::ShowVadMemory(ULONG64 process, KernelVad vad) {
+	auto alive = m_Lifetime.Watch();
+	auto& dbg = DebugManager::Debugger();
+	auto name = m_Data.Name;
+
+	ULONG64 current = 0;
+	auto hr = co_await dbg.GetKernelProcess(current);
+	if (!*alive)
+		co_return;
+	if (SUCCEEDED(hr) && current != process) {
+		auto text = std::format(L"This is the memory of {}, which is not the process the debugger looks at.\n\nSwitch to it?", (PCWSTR)name);
+		if (AtlMessageBox(m_hWnd, text.c_str(), IDS_TITLE, MB_YESNO | MB_ICONQUESTION) != IDYES || !*alive)
+			co_return;
+		hr = co_await dbg.SetKernelProcess(process);
+		if (!*alive)
+			co_return;
+	}
+	if (FAILED(hr)) {
+		AtlMessageBox(m_hWnd, std::format(L"Failed to switch to process 0x{:X} (0x{:08X})", process, static_cast<unsigned>(hr)).c_str(),
+			IDS_TITLE, MB_ICONERROR);
+		co_return;
+	}
+
+	// (shared with the debug thread, which can outlive the window)
+	struct Found {
+		ULONG64 Address{ 0 }, Searched{ 0 };
+	};
+	auto found = std::make_shared<Found>();
+	co_await DebugManager::RunAsync([found, start = vad.Start, end = vad.End](IDebugClient* client) -> HRESULT {
+		found->Address = KernelVadAnalyzer(client).FindReadable(start, end, found->Searched);
+		return S_OK;
+		});
+	if (!*alive)
+		co_return;
+	if (!found->Address) {
+		auto text = std::format(L"Nothing can be read in {}: it is not committed, or it is paged out.", RangeText(vad));
+		if (found->Searched < vad.Size())
+			text += std::format(L"\n\n(Only its first {} were looked at.)", SizeText(found->Searched));
+		AtlMessageBox(m_hWnd, text.c_str(), IDS_TITLE, MB_ICONINFORMATION);
+		co_return;
+	}
+	ShowMemory(m_hWnd, { found->Address, vad.End - found->Address + 1 });
+}
+
 LRESULT CVadsView::OnGraphDoubleClick(int, LPNMHDR hdr, BOOL&) {
 	auto index = VadOf(reinterpret_cast<NODEGRAPHNOTIFY*>(hdr)->NodeId);
 	if (index >= 0)
@@ -507,11 +551,13 @@ LRESULT CVadsView::OnGraphContextMenu(int, LPNMHDR hdr, BOOL&) {
 	if (valid)
 		m_Graph.SelectNode(info->NodeId);
 
-	enum { CmdDetails = 1, CmdVad, CmdNewRoot, CmdNewPane, CmdRootUp, CmdWholeTree, CmdCopyVad, CmdCopyStart, CmdCopyText, CmdParent, CmdLeft, CmdRight, CmdRoot, CmdFit, CmdLeftToRight, CmdMap };
+	enum { CmdDetails = 1, CmdVad, CmdMemory, CmdNewRoot, CmdNewPane, CmdRootUp, CmdWholeTree, CmdCopyVad, CmdCopyStart, CmdCopyText, CmdParent, CmdLeft, CmdRight, CmdRoot, CmdFit, CmdLeftToRight, CmdMap };
 	CMenu menu;
 	menu.CreatePopupMenu();
 	menu.AppendMenu(flags(valid), CmdDetails, vad.HasFlags && !vad.Private ? L"&Details (dt nt!_MMVAD)" : L"&Details (dt nt!_MMVAD_SHORT)");
 	menu.AppendMenu(flags(valid), CmdVad, L"&Analyze (!vad)");
+	// (what is committed can still be paged out: that shows when it is read)
+	menu.AppendMenu(flags(valid && !vad.IsReserved()), CmdMemory, L"S&how Memory");
 	menu.AppendMenu(MF_SEPARATOR);
 	menu.AppendMenu(flags(valid), CmdCopyText, L"&Copy\tCtrl+C");
 	menu.AppendMenu(flags(valid), CmdCopyStart, L"Copy &Start Address");
@@ -543,6 +589,7 @@ LRESULT CVadsView::OnGraphContextMenu(int, LPNMHDR hdr, BOOL&) {
 		case CmdDetails: ShowDetails(vad); break;
 		// (1: this one only, in detail)
 		case CmdVad: DebugManager::Debugger().ExecuteCommand(std::format(L"!vad 0x{:X} 1", vad.Address).c_str()); break;
+		case CmdMemory: ShowVadMemory(process, vad); break;
 		case CmdCopyVad: ClipboardHelper::CopyText(m_hWnd, std::format(L"0x{:X}", vad.Address).c_str()); break;
 		case CmdCopyStart: ClipboardHelper::CopyText(m_hWnd, std::format(L"0x{:X}", vad.Start).c_str()); break;
 		case CmdCopyText: ClipboardHelper::CopyText(m_hWnd, VadText(vad).c_str()); break;

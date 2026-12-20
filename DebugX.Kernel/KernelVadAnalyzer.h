@@ -22,6 +22,7 @@ namespace DebugX::Analysis {
 		ULONG64 Address{ 0 };			// the _MMVAD_SHORT (of a private range) or _MMVAD
 		ULONG64 Start{ 0 }, End{ 0 };	// the first address and the last (inclusive)
 		ULONG64 Commit{ 0 };			// the commit charge, in pages
+		bool HasCommit{ false };		// Commit is known (0 is none, then; some VADs keep no charge)
 		VadType Type{ VadType::None };
 		ULONG Protection{ 0 };			// the memory manager's (VadProtectionName)
 		bool Private{ false };			// else a view of a section
@@ -35,6 +36,10 @@ namespace DebugX::Analysis {
 
 		ULONG64 Size() const {
 			return End - Start + 1;
+		}
+		// private memory with nothing committed: there is nothing to read
+		bool IsReserved() const {
+			return HasFlags && Private && HasCommit && Commit == 0;
 		}
 	};
 
@@ -75,6 +80,11 @@ namespace DebugX::Analysis {
 
 		// process: the _EPROCESS
 		VadTree GetTree(ULONG64 process) const;
+
+		// The first address from start to end (inclusive) that can be read, page by page, in the process the debugger looks
+		// at; 0: none. What is reserved or paged out cannot be. A range can be terabytes: it gives up after a while, and
+		// 'searched' is how much it went through.
+		ULONG64 FindReadable(ULONG64 start, ULONG64 end, ULONG64& searched) const;
 
 		// a bound on a walk: memory that changes under a live system could make it endless
 		static constexpr size_t MaxVads = 100000;
